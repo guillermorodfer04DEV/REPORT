@@ -1,0 +1,2686 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Espacio de Trabajo · Gestión Colaborativa en Tiempo Real</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- SheetJS (XLSX) para generar respaldos reales compatibles con Google Sheets y Excel -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <!-- Fuente Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #0b0f19;
+      color: #f3f4f6;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0f1623;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #273248;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3b4b6b;
+    }
+
+    @keyframes modalPop {
+      from {
+        opacity: 0;
+        transform: scale(0.96) translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
+    .animate-modal {
+      animation: modalPop 0.18s ease-out forwards;
+    }
+
+    input[type="color"] {
+      -webkit-appearance: none;
+      border: none;
+      padding: 0;
+      background: transparent;
+    }
+    input[type="color"]::-webkit-color-swatch-wrapper {
+      padding: 0;
+    }
+    input[type="color"]::-webkit-color-swatch {
+      border: 1px solid #334155;
+      border-radius: 0.5rem;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-[#0b0f19] text-slate-100 antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
+
+  <!-- ===================================================================== -->
+  <!-- ENCABEZADO SUPERIOR: METADATA, SELECTOR DE TABLAS Y ENGRANE ⚙️        -->
+  <!-- ===================================================================== -->
+  <header class="bg-[#111827]/95 backdrop-blur-md border-b border-slate-800/90 sticky top-0 z-30 shadow-lg shadow-black/25">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+      <div class="flex items-start justify-between gap-3">
+        <!-- Información de la Tabla Activa -->
+        <div class="min-w-0 flex-1">
+          <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
+            <h1 id="headerBoardTitle" class="text-xl sm:text-2xl font-extrabold tracking-tight text-white truncate">
+              Grupo Operativo · Tiendas & Logística
+            </h1>
+
+            <!-- Fecha de creación -->
+            <span id="headerCreatedDate" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#161e2e] text-slate-300 border border-slate-700/80">
+              <svg class="w-3.5 h-3.5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+              </svg>
+              <span>Creado: 01/12/2026</span>
+            </span>
+
+            <!-- Indicador de sincronización en tiempo real -->
+            <span id="syncStatusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-950/70 text-emerald-300 border border-emerald-500/35">
+              <span id="syncStatusDot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span id="syncStatusText">Sincronizando...</span>
+            </span>
+          </div>
+
+          <!-- Integrantes de la tabla -->
+          <div class="mt-2.5 flex flex-wrap items-center gap-1.5" id="headerMembersList">
+            <!-- Renderizado dinámicamente -->
+          </div>
+        </div>
+
+        <!-- Controles derechos: Botón de Tablas + Botón de Engrane ⚙️ -->
+        <div class="shrink-0 flex items-center gap-2">
+          <!-- Botón para cambiar / crear tablas de trabajo -->
+          <button
+            id="openBoardsModalBtn"
+            type="button"
+            title="Cambiar o crear tablas de trabajo"
+            aria-label="Selector de tablas de trabajo"
+            class="inline-flex items-center justify-center gap-2 p-3 sm:px-3.5 sm:py-2.5 rounded-xl bg-[#161e2e] hover:bg-[#1e293b] active:bg-slate-800 text-indigo-200 font-semibold text-sm transition-colors border border-indigo-500/40 shadow-xs cursor-pointer"
+          >
+            <svg class="w-4 h-4 text-indigo-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+            </svg>
+            <span id="activeBoardBtnLabel" class="hidden md:inline max-w-[140px] truncate">Tablas</span>
+            <span id="boardsCountPill" class="px-1.5 py-0.2 rounded-full text-[11px] bg-indigo-500/25 text-indigo-200 font-bold">1</span>
+          </button>
+
+          <!-- Botón de Engrane ⚙️ para configurar Metadata -->
+          <button
+            id="openMetadataBtn"
+            type="button"
+            title="Configurar Metadata del Espacio"
+            aria-label="Configurar Metadata"
+            class="inline-flex items-center justify-center gap-2 p-3 sm:px-3.5 sm:py-2.5 rounded-xl bg-[#161e2e] hover:bg-[#1e293b] active:bg-slate-800 text-slate-200 font-medium text-sm transition-colors border border-slate-700/80 shadow-xs cursor-pointer"
+          >
+            <span class="text-lg leading-none" role="img" aria-hidden="true">⚙️</span>
+            <span class="hidden sm:inline">Metadata</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- =================================================================== -->
+      <!-- BARRA DE ACCIONES PRINCIPALES: + NUEVA TAREA Y MODO BORRADO         -->
+      <!-- =================================================================== -->
+      <div class="mt-4 pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+          <button
+            id="openNewTaskBtn"
+            type="button"
+            class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-3 sm:py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white font-semibold text-sm shadow-md shadow-indigo-950/50 transition-all cursor-pointer"
+          >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 4v16m8-8H4" />
+            </svg>
+            <span>Nueva Tarea</span>
+          </button>
+
+          <button
+            id="toggleDeleteModeBtn"
+            type="button"
+            class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-3 sm:py-2.5 rounded-xl bg-[#161e2e] hover:bg-rose-950/60 text-slate-200 hover:text-rose-300 border border-slate-700 hover:border-rose-500/60 font-semibold text-sm transition-all cursor-pointer"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+            <span id="deleteModeBtnText">Seleccionar / Borrar</span>
+          </button>
+        </div>
+
+        <!-- Banner informativo cuando el modo selección está activo -->
+        <div id="selectionHintBanner" class="hidden w-full sm:w-auto flex items-center justify-between gap-3 px-3.5 py-2 rounded-xl bg-rose-950/70 border border-rose-500/40 text-rose-200 text-xs sm:text-sm font-medium">
+          <span class="flex items-center gap-2">
+            <span class="inline-block w-2 h-2 rounded-full bg-rose-400 animate-ping"></span>
+            Toca las tarjetas para seleccionarlas (<strong id="selectedCountBadge" class="text-white">0</strong>)
+          </span>
+          <button type="button" id="cancelSelectionQuickBtn" class="underline font-semibold text-rose-300 hover:text-white ml-2 cursor-pointer">
+            Cancelar
+          </button>
+        </div>
+      </div>
+
+      <!-- =================================================================== -->
+      <!-- BARRA HORIZONTAL DE FILTROS MÚLTIPLES DINÁMICOS                     -->
+      <!-- =================================================================== -->
+      <div class="mt-3 pt-2.5 border-t border-slate-800/80 space-y-2">
+        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1" id="dynamicFiltersBar" role="region" aria-label="Filtros múltiples de tareas">
+          <!-- Renderizado dinámicamente -->
+        </div>
+        <!-- Indicador sutil cuando hay varios filtros seleccionados -->
+        <div id="activeMultiFilterSummary" class="hidden flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 bg-[#161e2e]/80 px-3 py-1.5 rounded-xl border border-slate-800">
+          <span id="activeMultiFilterText">Mostrando tareas que cumplen todos los filtros seleccionados</span>
+          <button type="button" id="resetFiltersQuickBtn" class="text-indigo-400 hover:text-indigo-300 font-semibold underline cursor-pointer">
+            Ver todas
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- CONTENIDO PRINCIPAL: LISTADO CON OCULTAMIENTO DE SECCIONES VACÍAS     -->
+  <!-- ===================================================================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-8">
+    <div id="sectionsContainer" class="space-y-8">
+      <!-- Secciones renderizadas dinámicamente (se ocultan si quedan vacías tras filtrar) -->
+    </div>
+  </main>
+
+  <!-- Pie de página -->
+  <footer class="bg-[#111827] border-t border-slate-800/90 py-4 px-4 text-center text-xs text-slate-500">
+    Espacio de Gestión Colaborativa · Sincronización multi-dispositivo en tiempo real
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: AGREGAR / EDITAR TAREA                                       -->
+  <!-- ===================================================================== -->
+  <div id="taskModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-[#111827] w-full max-w-2xl rounded-2xl shadow-2xl shadow-black/60 border border-slate-700/80 overflow-hidden my-auto animate-modal">
+      <div class="px-5 py-4 bg-[#161e2e] border-b border-slate-800 flex items-center justify-between">
+        <h2 id="taskModalTitle" class="text-lg font-bold text-white flex items-center gap-2">
+          <span>Nueva Tarea</span>
+        </h2>
+        <button type="button" id="closeTaskModalBtn" class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer" aria-label="Cerrar ventana">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="taskForm" class="p-5 space-y-5 max-h-[82vh] overflow-y-auto">
+        <input type="hidden" id="editingTaskId" value="" />
+
+        <div id="taskFormError" class="hidden p-3 rounded-xl bg-rose-950/80 border border-rose-500/50 text-rose-200 text-sm font-medium"></div>
+
+        <div>
+          <label for="taskTitleInput" class="block text-sm font-semibold text-slate-200 mb-1">
+            Nombre de la tarea <span class="text-rose-400">*</span>
+          </label>
+          <input
+            type="text"
+            id="taskTitleInput"
+            required
+            placeholder="Ej. Auditoría de inventario mensual"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-[#0b0f19] border border-slate-700 text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm"
+          />
+        </div>
+
+        <div>
+          <label for="taskDescInput" class="block text-sm font-semibold text-slate-200 mb-1">
+            Descripción <span class="text-rose-400">*</span>
+          </label>
+          <textarea
+            id="taskDescInput"
+            rows="2"
+            required
+            placeholder="Breve explicación de lo que se debe realizar..."
+            class="w-full px-3.5 py-2.5 rounded-xl bg-[#0b0f19] border border-slate-700 text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm resize-y"
+          ></textarea>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-semibold text-slate-200 mb-1">
+              Modalidad de la tarea
+            </label>
+            <div class="grid grid-cols-2 gap-2 p-1 bg-[#0b0f19] rounded-xl border border-slate-800">
+              <label class="cursor-pointer">
+                <input type="radio" name="taskScope" value="group" checked class="peer sr-only" />
+                <div class="text-center py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold text-slate-400 peer-checked:bg-indigo-600 peer-checked:text-white peer-checked:shadow-xs transition-all">
+                  👥 Grupal
+                </div>
+              </label>
+              <label class="cursor-pointer">
+                <input type="radio" name="taskScope" value="individual" class="peer sr-only" />
+                <div class="text-center py-2 px-3 rounded-lg text-xs sm:text-sm font-semibold text-slate-400 peer-checked:bg-sky-600 peer-checked:text-white peer-checked:shadow-xs transition-all">
+                  👤 Individual
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div>
+            <label for="taskDeadlineInput" class="block text-sm font-semibold text-slate-200 mb-1">
+              Fecha y hora límite <span class="text-slate-500 font-normal">(opcional)</span>
+            </label>
+            <input
+              type="datetime-local"
+              id="taskDeadlineInput"
+              class="w-full px-3.5 py-2 rounded-xl bg-[#0b0f19] border border-slate-700 text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm"
+            />
+          </div>
+        </div>
+
+        <!-- Selector obligatorio de Integrante cuando la tarea es Individual -->
+        <div id="individualMemberSection" class="hidden p-4 rounded-xl bg-sky-950/35 border border-sky-500/40 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <label class="text-sm font-semibold text-sky-200 flex items-center gap-1.5">
+              <span>👤 Asignar integrante responsable</span>
+              <span class="text-rose-400">*</span>
+            </label>
+            <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/30">
+              Obligatorio en Individual
+            </span>
+          </div>
+          <p class="text-xs text-slate-400">
+            Selecciona al menos un integrante de la tabla; se añadirá automáticamente como etiqueta:
+          </p>
+          <div id="individualMembersQuickSelect" class="flex flex-wrap gap-2 pt-1"></div>
+        </div>
+
+        <!-- Variables de progreso / Fases (Máximo 20) -->
+        <div class="p-4 rounded-xl bg-[#161e2e] border border-slate-800 space-y-3">
+          <div class="flex items-center justify-between">
+            <label for="phaseInput" class="text-sm font-semibold text-slate-200">
+              Variables de progreso / Fases
+            </label>
+            <span id="phaseCounterBadge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+              0 / 20
+            </span>
+          </div>
+          <p class="text-xs text-slate-400">
+            Añade fases o sucursales (ej. <em class="text-slate-300">"Tienda 1, Tienda 2, Tienda 3"</em>). Puedes separar varias con comas.
+          </p>
+          <div class="flex gap-2">
+            <input
+              type="text"
+              id="phaseInput"
+              placeholder="Ej. Tienda Norte, Tienda Centro..."
+              class="flex-1 px-3.5 py-2 rounded-xl bg-[#0b0f19] border border-slate-700 text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+            />
+            <button
+              type="button"
+              id="addPhaseBtn"
+              class="px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-semibold text-sm transition-colors shrink-0 cursor-pointer"
+            >
+              Añadir
+            </button>
+          </div>
+          <div id="modalPhasesList" class="flex flex-wrap gap-2 pt-1"></div>
+        </div>
+
+        <!-- Etiquetas y Variables de Filtro -->
+        <div class="p-4 rounded-xl bg-[#161e2e] border border-slate-800 space-y-3">
+          <label class="block text-sm font-semibold text-slate-200">
+            Etiquetas y Variables de Filtro
+          </label>
+          <p class="text-xs text-slate-400">
+            Selecciona variables de Metadata (como <strong class="text-rose-400">Urgente</strong> para enviarla a Tareas Urgentes) o agrega etiquetas propias:
+          </p>
+          <div id="metadataTagsQuickSelect" class="flex flex-wrap gap-2"></div>
+
+          <div class="flex gap-2 pt-1">
+            <input
+              type="text"
+              id="customTagInput"
+              placeholder="Nueva etiqueta personalizada..."
+              class="flex-1 px-3.5 py-2 rounded-xl bg-[#0b0f19] border border-slate-700 text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+            />
+            <button
+              type="button"
+              id="addCustomTagBtn"
+              class="px-3.5 py-2 rounded-xl bg-[#0b0f19] hover:bg-slate-800 text-slate-200 border border-slate-700 font-semibold text-sm transition-colors shrink-0 cursor-pointer"
+            >
+              + Etiqueta
+            </button>
+          </div>
+
+          <div id="selectedTaskTagsList" class="flex flex-wrap gap-1.5 pt-2 border-t border-slate-800"></div>
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2.5 border-t border-slate-800">
+          <button
+            type="button"
+            id="cancelTaskModalBtn"
+            class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm transition-colors cursor-pointer"
+          >
+            Cancelar
+          </button>
+          <button
+            type="submit"
+            class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm shadow-md shadow-indigo-950/50 transition-colors cursor-pointer"
+          >
+            Guardar Tarea
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: CONFIGURACIÓN DE METADATA (ENGRANE ⚙️) + RESPALDAR EN DRIVE  -->
+  <!-- ===================================================================== -->
+  <div id="metadataModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-[#111827] w-full max-w-2xl rounded-2xl shadow-2xl shadow-black/60 border border-slate-700/80 overflow-hidden my-auto animate-modal">
+      <div class="px-5 py-4 bg-[#161e2e] border-b border-slate-800 flex items-center justify-between">
+        <h2 class="text-lg font-bold text-white flex items-center gap-2">
+          <span>⚙️ Configuración de Metadata</span>
+        </h2>
+        <button type="button" id="closeMetadataModalBtn" class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer" aria-label="Cerrar metadata">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-5 max-h-[82vh] overflow-y-auto">
+        <!-- Nombre de la tabla y Fecha de creación -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="metaBoardNameInput" class="block text-sm font-semibold text-slate-200 mb-1">
+              Nombre de la tabla de tareas
+            </label>
+            <input
+              type="text"
+              id="metaBoardNameInput"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-[#0b0f19] border border-slate-700 text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+            />
+          </div>
+          <div>
+            <label for="metaCreatedDateInput" class="block text-sm font-semibold text-slate-200 mb-1">
+              Fecha de creación
+            </label>
+            <input
+              type="date"
+              id="metaCreatedDateInput"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-[#0b0f19] border border-slate-700 text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+            />
+          </div>
+        </div>
+
+        <!-- Integrantes de la tabla -->
+        <div class="p-4 rounded-xl bg-[#161e2e] border border-slate-800 space-y-3">
+          <div>
+            <label class="block text-sm font-semibold text-slate-200">
+              Integrantes de la tabla
+            </label>
+            <p class="text-xs text-slate-400 mt-0.5">
+              Al agregar un integrante, se crea automáticamente su etiqueta y variable de filtro con un color propio.
+            </p>
+          </div>
+          <div class="flex gap-2">
+            <input
+              type="text"
+              id="newMemberInput"
+              placeholder="Nombre del integrante (ej. Camila, Marcos...)"
+              class="flex-1 px-3.5 py-2 rounded-xl bg-[#0b0f19] border border-slate-700 text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+            />
+            <button
+              type="button"
+              id="addMemberBtn"
+              class="px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-semibold text-sm transition-colors shrink-0 cursor-pointer"
+            >
+              Agregar
+            </button>
+          </div>
+          <div id="metaMembersChips" class="flex flex-wrap gap-2"></div>
+        </div>
+
+        <!-- Variables de filtro y colores -->
+        <div class="p-4 rounded-xl bg-[#161e2e] border border-slate-800 space-y-3">
+          <div>
+            <label class="block text-sm font-semibold text-slate-200">
+              Variables de filtro y colores
+            </label>
+            <p class="text-xs text-slate-400 mt-0.5">
+              Estas variables aparecen en la barra superior para filtrar tareas en tiempo real.
+            </p>
+          </div>
+
+          <div class="flex flex-wrap sm:flex-nowrap gap-2">
+            <input
+              type="text"
+              id="newFilterVarName"
+              placeholder="Nombre (ej. Tienda Centro, Bodega...)"
+              class="flex-1 min-w-[160px] px-3.5 py-2 rounded-xl bg-[#0b0f19] border border-slate-700 text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+            />
+            <div class="flex items-center gap-2 bg-[#0b0f19] px-2.5 py-1.5 rounded-xl border border-slate-700">
+              <label for="newFilterVarColor" class="text-xs font-medium text-slate-400">Color:</label>
+              <input
+                type="color"
+                id="newFilterVarColor"
+                value="#3b82f6"
+                class="w-7 h-7 rounded-lg cursor-pointer"
+              />
+            </div>
+            <button
+              type="button"
+              id="addFilterVarBtn"
+              class="w-full sm:w-auto px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm transition-colors shrink-0 cursor-pointer"
+            >
+              + Añadir Variable
+            </button>
+          </div>
+
+          <div id="metaFilterVarsList" class="space-y-2 pt-1"></div>
+        </div>
+
+        <!-- Interruptor: Mostrar texto "editado - fecha y hora" -->
+        <div class="p-4 rounded-xl bg-[#161e2e] border border-slate-800 flex items-center justify-between gap-4">
+          <div>
+            <p class="text-sm font-semibold text-slate-200">Mostrar marca de edición en las tareas</p>
+            <p class="text-xs text-slate-400">
+              Muestra un texto pequeño <em class="text-slate-300">"editado - DD/MM/AAAA HH:MM"</em> cuando una tarea haya sido modificada.
+            </p>
+          </div>
+          <label class="relative inline-flex items-center cursor-pointer shrink-0">
+            <input type="checkbox" id="metaShowEditedToggle" class="sr-only peer" />
+            <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-indigo-500 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-400 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+          </label>
+        </div>
+
+        <!-- Botón de Respaldo en Google Drive / Google Sheets (.xlsx) -->
+        <div class="p-4 rounded-xl bg-emerald-950/35 border border-emerald-500/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <p class="text-sm font-bold text-emerald-200 flex items-center gap-1.5">
+              <span>📊 Copia de seguridad en hoja de cálculo</span>
+            </p>
+            <p class="text-xs text-slate-300 mt-0.5">
+              Genera un archivo Excel (<code class="text-emerald-300">.xlsx</code>) listo para abrir o guardar en Google Drive / Google Sheets.
+            </p>
+          </div>
+          <button
+            type="button"
+            id="backupToDriveBtn"
+            class="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold text-sm shadow-md shadow-emerald-950/50 transition-all cursor-pointer"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span>Respaldar en Drive</span>
+          </button>
+        </div>
+
+        <!-- Notificación visual tras generar el respaldo -->
+        <div id="driveBackupFeedback" class="hidden p-4 rounded-xl bg-[#0b0f19] border border-emerald-500/50 text-xs text-slate-200 space-y-2.5">
+          <p class="font-semibold text-emerald-300" id="driveBackupFeedbackTitle">
+            ✅ Archivo Excel generado y descargado correctamente.
+          </p>
+          <p class="text-slate-400">
+            Puedes subirlo directamente a tu carpeta de Google Drive o abrirlo en Google Sheets para conservar tu respaldo en la nube:
+          </p>
+          <div class="flex flex-wrap gap-2 pt-1">
+            <a
+              href="https://drive.google.com/drive/my-drive"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 border border-emerald-500/40 font-semibold transition-colors"
+            >
+              <span>Abrir Google Drive ↗</span>
+            </a>
+            <a
+              href="https://docs.google.com/spreadsheets/u/0/create"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-600/20 hover:bg-sky-600/35 text-sky-300 border border-sky-500/40 font-semibold transition-colors"
+            >
+              <span>Abrir Google Sheets ↗</span>
+            </a>
+          </div>
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2.5 border-t border-slate-800">
+          <button
+            type="button"
+            id="saveMetadataBtn"
+            class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm shadow-md shadow-indigo-950/50 transition-colors cursor-pointer"
+          >
+            Aplicar y Cerrar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 3: GESTOR Y SELECTOR DE MÚLTIPLES TABLAS DE TRABAJO             -->
+  <!-- ===================================================================== -->
+  <div id="boardsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-[#111827] w-full max-w-xl rounded-2xl shadow-2xl shadow-black/60 border border-slate-700/80 overflow-hidden my-auto animate-modal">
+      <div class="px-5 py-4 bg-[#161e2e] border-b border-slate-800 flex items-center justify-between">
+        <h2 class="text-lg font-bold text-white flex items-center gap-2">
+          <span>🗂️ Tablas de Trabajo</span>
+        </h2>
+        <button type="button" id="closeBoardsModalBtn" class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer" aria-label="Cerrar selector de tablas">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-5 max-h-[82vh] overflow-y-auto">
+        <div id="boardsModalError" class="hidden p-3 rounded-xl bg-rose-950/80 border border-rose-500/50 text-rose-200 text-xs font-medium"></div>
+
+        <!-- Lista de tablas disponibles -->
+        <div class="space-y-2.5">
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            Selecciona una tabla para cambiar de espacio
+          </p>
+          <div id="boardsListContainer" class="space-y-2">
+            <!-- Renderizado dinámicamente -->
+          </div>
+        </div>
+
+        <!-- Formulario rápido para crear una nueva tabla independiente -->
+        <form id="createBoardForm" class="p-4 rounded-xl bg-[#161e2e] border border-slate-800 space-y-3">
+          <p class="text-sm font-bold text-white flex items-center gap-1.5">
+            <span>➕ Crear nueva tabla de tareas</span>
+          </p>
+          <div>
+            <label for="newBoardNameInput" class="block text-xs font-semibold text-slate-300 mb-1">
+              Nombre de la nueva tabla <span class="text-rose-400">*</span>
+            </label>
+            <input
+              type="text"
+              id="newBoardNameInput"
+              required
+              placeholder="Ej. Equipo Marketing, Sucursal Centro..."
+              class="w-full px-3.5 py-2 rounded-xl bg-[#0b0f19] border border-slate-700 text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+            />
+          </div>
+          <div>
+            <label for="newBoardMembersInput" class="block text-xs font-semibold text-slate-300 mb-1">
+              Integrantes iniciales <span class="text-slate-500 font-normal">(opcional, separados por comas)</span>
+            </label>
+            <input
+              type="text"
+              id="newBoardMembersInput"
+              placeholder="Ej. Laura, Mateo, Valeria"
+              class="w-full px-3.5 py-2 rounded-xl bg-[#0b0f19] border border-slate-700 text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"
+            />
+          </div>
+          <button
+            type="submit"
+            class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm shadow-md shadow-indigo-950/50 transition-colors cursor-pointer"
+          >
+            Crear y Abrir Tabla
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 4: ADVERTENCIA DE BORRADO ⚠️ (3 OPCIONES CLARAS)                -->
+  <!-- ===================================================================== -->
+  <div id="deleteWarningModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="bg-[#111827] w-full max-w-md rounded-2xl shadow-2xl shadow-black/70 border border-slate-700/80 p-6 text-center space-y-4 animate-modal">
+      <div class="w-14 h-14 mx-auto rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center text-3xl">
+        ⚠️
+      </div>
+      <h3 class="text-lg font-extrabold text-white">
+        ¿Eliminar las tareas seleccionadas?
+      </h3>
+      <p class="text-sm text-slate-300">
+        Estás a punto de eliminar <strong id="warningSelectedCount" class="text-white">0</strong> tarea(s) seleccionada(s). Esta acción no se puede deshacer.
+      </p>
+
+      <div class="pt-2 flex flex-col gap-2.5">
+        <button
+          type="button"
+          id="confirmDeleteSelectedBtn"
+          class="w-full py-3 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm shadow-md shadow-rose-950/50 transition-colors cursor-pointer"
+        >
+          Eliminar definitivamente
+        </button>
+        <button
+          type="button"
+          id="backKeepSelectionBtn"
+          class="w-full py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 font-semibold text-sm transition-colors cursor-pointer"
+        >
+          Volver (mantener selección)
+        </button>
+        <button
+          type="button"
+          id="deselectAndExitBtn"
+          class="w-full py-2.5 px-4 rounded-xl bg-[#0b0f19] hover:bg-slate-900 text-slate-300 border border-slate-700 font-semibold text-sm transition-colors cursor-pointer"
+        >
+          Deseleccionar todo / Salir del modo
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 5: CONFIRMACIÓN PARA ELIMINAR UNA TABLA SECUNDARIA              -->
+  <!-- ===================================================================== -->
+  <div id="deleteBoardConfirmModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+    <div class="bg-[#111827] w-full max-w-md rounded-2xl shadow-2xl shadow-black/70 border border-slate-700/80 p-6 text-center space-y-4 animate-modal">
+      <div class="w-12 h-12 mx-auto rounded-full bg-rose-500/15 border border-rose-500/30 text-rose-400 flex items-center justify-center text-2xl">
+        🗑️
+      </div>
+      <h3 class="text-lg font-extrabold text-white">
+        ¿Eliminar esta tabla de trabajo?
+      </h3>
+      <p class="text-sm text-slate-300">
+        Se eliminará permanentemente la tabla <strong id="deleteBoardTargetName" class="text-white"></strong> junto con todas sus tareas para todos los usuarios.
+      </p>
+      <div class="pt-2 flex flex-col sm:flex-row gap-2.5">
+        <button
+          type="button"
+          id="cancelDeleteBoardBtn"
+          class="flex-1 py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm transition-colors cursor-pointer"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          id="confirmDeleteBoardBtn"
+          class="flex-1 py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm transition-colors cursor-pointer"
+        >
+          Sí, eliminar tabla
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MÓDULO PRINCIPAL CON FIREBASE FIRESTORE EN TIEMPO REAL                -->
+  <!-- ===================================================================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      signInAnonymously,
+      signInWithCustomToken,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      setDoc,
+      deleteDoc,
+      onSnapshot,
+      collection
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    (async function () {
+      'use strict';
+
+      const MAX_PHASES = 20;
+      const MEMBER_AUTO_COLORS = [
+        '#8b5cf6', '#f59e0b', '#06b6d4', '#ec4899',
+        '#14b8a6', '#6366f1', '#84cc16', '#f97316',
+      ];
+
+      // -------------------------------------------------------------------
+      // 1. DATOS INICIALES POR DEFECTO (PRIMERA TABLA)
+      // -------------------------------------------------------------------
+      function createDefaultPrimaryBoard() {
+        return {
+          id: 'board-principal',
+          createdAtTimestamp: 1733050000000,
+          metadata: {
+            boardName: 'Grupo Operativo · Tiendas & Logística',
+            createdDate: '2026-12-01',
+            members: ['Ana', 'Carlos', 'Sofía', 'Diego'],
+            showEditedLabel: true,
+            filterVariables: [
+              { id: 'var-urgente', name: 'Urgente', color: '#ef4444', locked: true },
+              { id: 'var-tienda-norte', name: 'Tienda Norte', color: '#3b82f6', locked: false },
+              { id: 'var-tienda-sur', name: 'Tienda Sur', color: '#10b981', locked: false },
+              { id: 'var-ana', name: 'Ana', color: '#8b5cf6', locked: false, isMember: true },
+              { id: 'var-carlos', name: 'Carlos', color: '#f59e0b', locked: false, isMember: true },
+              { id: 'var-sofia', name: 'Sofía', color: '#06b6d4', locked: false, isMember: true },
+              { id: 'var-diego', name: 'Diego', color: '#ec4899', locked: false, isMember: true },
+            ],
+          },
+          tasks: [
+            {
+              id: 'task-101',
+              title: 'Cierre de inventario y arqueo de cajas',
+              description: 'Verificar conteo físico de mercancía crítica y cuadrar reportes POS antes de auditoría.',
+              scope: 'group',
+              completed: false,
+              deadline: '2026-12-02T18:00',
+              tags: ['Urgente', 'Tienda Norte', 'Tienda Sur'],
+              phases: [
+                { id: 'p1', text: 'Tienda Norte - Almacén', done: true },
+                { id: 'p2', text: 'Tienda Norte - Piso de venta', done: true },
+                { id: 'p3', text: 'Tienda Sur - Almacén', done: false },
+              ],
+              editedAt: '01/12/2026 11:45',
+            },
+            {
+              id: 'task-102',
+              title: 'Enviar reporte de incidencias de proveedores',
+              description: 'Consolidar facturas con novedades de despacho y remitirlas al departamento contable.',
+              scope: 'individual',
+              completed: false,
+              deadline: '2026-12-01T17:30',
+              tags: ['Urgente', 'Ana'],
+              phases: [],
+              editedAt: null,
+            },
+            {
+              id: 'task-103',
+              title: 'Montaje de vitrina promocional de temporada',
+              description: 'Instalar señalética nueva, revisar iluminación LED y validar precios exhibidos en sucursales.',
+              scope: 'group',
+              completed: false,
+              deadline: '2026-12-05T14:00',
+              tags: ['Tienda Norte', 'Carlos'],
+              phases: [
+                { id: 'p4', text: 'Tienda 1 - Recepción de material', done: true },
+                { id: 'p5', text: 'Tienda 2 - Instalación gráfica', done: false },
+                { id: 'p6', text: 'Tienda 3 - Revisión final', done: false },
+                { id: 'p7', text: 'Tienda 4 - Evidencia fotográfica', done: false },
+              ],
+              editedAt: null,
+            },
+            {
+              id: 'task-104',
+              title: 'Actualizar credenciales de acceso al portal interno',
+              description: 'Renovar contraseñas del sistema de pedidos y confirmar doble factor de autenticación.',
+              scope: 'individual',
+              completed: false,
+              deadline: '',
+              tags: ['Carlos'],
+              phases: [],
+              editedAt: null,
+            },
+            {
+              id: 'task-105',
+              title: 'Capacitación inicial de protocolo de atención',
+              description: 'Sesión realizada con todo el personal de nuevo ingreso sobre estándares de servicio.',
+              scope: 'group',
+              completed: true,
+              deadline: '2026-11-28T10:00',
+              tags: ['Tienda Sur', 'Ana'],
+              phases: [
+                { id: 'p8', text: 'Módulo teórico', done: true },
+                { id: 'p9', text: 'Evaluación práctica', done: true },
+              ],
+              editedAt: null,
+            },
+          ],
+        };
+      }
+
+      // -------------------------------------------------------------------
+      // 2. ESTADO GLOBAL EN MEMORIA
+      // -------------------------------------------------------------------
+      let boardsMap = new Map(); // id -> boardObject
+      let activeBoardId = 'board-principal';
+
+      // Multi-selección de filtros: Set vacío significa "Todas" activo
+      let selectedFilters = new Set();
+
+      let isDeleteMode = false;
+      let selectedTaskIds = new Set();
+
+      // Estado temporal del modal de Tarea
+      let modalPhases = [];
+      let modalTags = [];
+
+      // Estado temporal para eliminar tabla secundaria
+      let pendingDeleteBoardId = null;
+
+      // Firebase referencias
+      let db = null;
+      let auth = null;
+      let currentUser = null;
+      const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+      // Inicializar con tabla por defecto en memoria mientras conecta
+      const initialBoard = createDefaultPrimaryBoard();
+      boardsMap.set(initialBoard.id, initialBoard);
+
+      function getActiveBoard() {
+        if (boardsMap.has(activeBoardId)) {
+          return boardsMap.get(activeBoardId);
+        }
+        const firstKey = boardsMap.keys().next().value;
+        if (firstKey) {
+          activeBoardId = firstKey;
+          return boardsMap.get(firstKey);
+        }
+        const fallback = createDefaultPrimaryBoard();
+        boardsMap.set(fallback.id, fallback);
+        activeBoardId = fallback.id;
+        return fallback;
+      }
+
+      function normalizeBoardData(rawBoard, fallbackId) {
+        const board = structuredClone(rawBoard || {});
+        board.id = board.id || fallbackId;
+        board.createdAtTimestamp = board.createdAtTimestamp || Date.now();
+        if (!board.metadata) {
+          board.metadata = {
+            boardName: 'Tabla de Tareas',
+            createdDate: new Date().toISOString().slice(0, 10),
+            members: [],
+            showEditedLabel: true,
+            filterVariables: [],
+          };
+        }
+        if (!Array.isArray(board.metadata.members)) board.metadata.members = [];
+        if (!Array.isArray(board.metadata.filterVariables)) board.metadata.filterVariables = [];
+        if (typeof board.metadata.showEditedLabel !== 'boolean') {
+          board.metadata.showEditedLabel = true;
+        }
+        if (!Array.isArray(board.tasks)) board.tasks = [];
+
+        // Garantizar que "Urgente" siempre exista
+        const hasUrgente = board.metadata.filterVariables.some(
+          (v) => v.name && v.name.trim().toLowerCase() === 'urgente'
+        );
+        if (!hasUrgente) {
+          board.metadata.filterVariables.unshift({
+            id: 'var-urgente',
+            name: 'Urgente',
+            color: '#ef4444',
+            locked: true,
+          });
+        }
+
+        // Sincronizar integrantes como variables de filtro
+        board.metadata.members.forEach((memberName, index) => {
+          const norm = memberName.trim().toLowerCase();
+          if (!norm) return;
+          const existing = board.metadata.filterVariables.find(
+            (v) => v.name && v.name.trim().toLowerCase() === norm
+          );
+          if (existing) {
+            existing.isMember = true;
+          } else {
+            const color = MEMBER_AUTO_COLORS[index % MEMBER_AUTO_COLORS.length];
+            board.metadata.filterVariables.push({
+              id: 'var-member-' + norm.replace(/\s+/g, '-') + '-' + index,
+              name: memberName.trim(),
+              color,
+              locked: false,
+              isMember: true,
+            });
+          }
+        });
+
+        return board;
+      }
+
+      // -------------------------------------------------------------------
+      // 3. PERSISTENCIA EN TIEMPO REAL CON FIREBASE FIRESTORE
+      // -------------------------------------------------------------------
+      function updateSyncBadge(status, text) {
+        const badge = document.getElementById('syncStatusBadge');
+        const dot = document.getElementById('syncStatusDot');
+        const label = document.getElementById('syncStatusText');
+        if (!badge || !dot || !label) return;
+
+        label.textContent = text;
+        if (status === 'live') {
+          badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-950/70 text-emerald-300 border border-emerald-500/35';
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+        } else if (status === 'saving') {
+          badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-950/70 text-indigo-300 border border-indigo-500/35';
+          dot.className = 'w-2 h-2 rounded-full bg-indigo-400 animate-ping';
+        } else {
+          badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-950/70 text-amber-300 border border-amber-500/35';
+          dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        }
+      }
+
+      async function saveBoardToCloud(board) {
+        normalizeBoardData(board, board.id);
+        boardsMap.set(board.id, board);
+
+        if (!db || !currentUser) return;
+        try {
+          updateSyncBadge('saving', 'Guardando...');
+          const boardDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'workgroup_boards', board.id);
+          await setDoc(boardDocRef, JSON.parse(JSON.stringify(board)));
+          updateSyncBadge('live', 'Sincronizado en vivo');
+        } catch (err) {
+          console.error('Error sincronizando tabla en Firestore:', err);
+          updateSyncBadge('offline', 'Sin conexión (modo local)');
+        }
+      }
+
+      async function deleteBoardFromCloud(boardId) {
+        boardsMap.delete(boardId);
+        if (!db || !currentUser) return;
+        try {
+          updateSyncBadge('saving', 'Eliminando...');
+          const boardDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'workgroup_boards', boardId);
+          await deleteDoc(boardDocRef);
+          updateSyncBadge('live', 'Sincronizado en vivo');
+        } catch (err) {
+          console.error('Error eliminando tabla en Firestore:', err);
+          updateSyncBadge('offline', 'Error de sincronización');
+        }
+      }
+
+      async function initRealtimeSync() {
+        try {
+          if (typeof __firebase_config === 'undefined') {
+            updateSyncBadge('offline', 'Modo sesión local');
+            renderEverything();
+            return;
+          }
+
+          const firebaseConfig = JSON.parse(__firebase_config);
+          const app = initializeApp(firebaseConfig);
+          db = getFirestore(app);
+          auth = getAuth(app);
+
+          // RULE 3: Autenticar ANTES de cualquier consulta a Firestore
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            await signInWithCustomToken(auth, __initial_auth_token);
+          } else {
+            await signInAnonymously(auth);
+          }
+
+          currentUser = auth.currentUser;
+          onAuthStateChanged(auth, (user) => {
+            currentUser = user;
+          });
+
+          if (!currentUser) {
+            updateSyncBadge('offline', 'Modo sesión local');
+            renderEverything();
+            return;
+          }
+
+          // RULE 1 & RULE 2: Ruta pública estricta sin consultas compuestas
+          const boardsColRef = collection(db, 'artifacts', appId, 'public', 'data', 'workgroup_boards');
+
+          onSnapshot(
+            boardsColRef,
+            async (snapshot) => {
+              if (snapshot.empty) {
+                // Si la nube está vacía, sembramos la tabla principal inicial
+                const seedBoard = createDefaultPrimaryBoard();
+                boardsMap.clear();
+                boardsMap.set(seedBoard.id, seedBoard);
+                activeBoardId = seedBoard.id;
+                await saveBoardToCloud(seedBoard);
+                updateSyncBadge('live', 'Sincronizado en vivo');
+                renderEverything();
+                return;
+              }
+
+              const nextMap = new Map();
+              const docsList = [];
+              snapshot.forEach((docSnap) => {
+                const normalized = normalizeBoardData(docSnap.data(), docSnap.id);
+                docsList.push(normalized);
+              });
+
+              // Ordenar en memoria por fecha de creación ascendente
+              docsList.sort((a, b) => (a.createdAtTimestamp || 0) - (b.createdAtTimestamp || 0));
+              docsList.forEach((b) => nextMap.set(b.id, b));
+
+              boardsMap = nextMap;
+              if (!boardsMap.has(activeBoardId)) {
+                activeBoardId = docsList[0].id;
+                selectedFilters.clear();
+                isDeleteMode = false;
+                selectedTaskIds.clear();
+              }
+
+              updateSyncBadge('live', 'Sincronizado en vivo');
+              renderEverything();
+            },
+            (error) => {
+              console.error('Error en suscripción en tiempo real:', error);
+              updateSyncBadge('offline', 'Reconectando...');
+              renderEverything();
+            }
+          );
+        } catch (err) {
+          console.error('Fallo inicializando Firebase:', err);
+          updateSyncBadge('offline', 'Modo sesión local');
+          renderEverything();
+        }
+      }
+
+      // -------------------------------------------------------------------
+      // 4. UTILIDADES DE FORMATO Y COLOR
+      // -------------------------------------------------------------------
+      function escapeHTML(str) {
+        if (typeof str !== 'string') return '';
+        return str
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#039;');
+      }
+
+      function formatDateOnly(isoDate) {
+        if (!isoDate) return 'Sin fecha';
+        const parts = isoDate.split('-');
+        if (parts.length !== 3) return isoDate;
+        return `${parts[2]}/${parts[1]}/${parts[0]}`;
+      }
+
+      function formatDateTime(isoDateTime) {
+        if (!isoDateTime) return '';
+        const d = new Date(isoDateTime);
+        if (Number.isNaN(d.getTime())) return isoDateTime;
+        const dd = String(d.getDate()).padStart(2, '0');
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const yyyy = d.getFullYear();
+        const hh = String(d.getHours()).padStart(2, '0');
+        const min = String(d.getMinutes()).padStart(2, '0');
+        return `${dd}/${mm}/${yyyy} ${hh}:${min}`;
+      }
+
+      function getNowFormatted() {
+        const now = new Date();
+        const dd = String(now.getDate()).padStart(2, '0');
+        const mm = String(now.getMonth() + 1).padStart(2, '0');
+        const yyyy = now.getFullYear();
+        const hh = String(now.getHours()).padStart(2, '0');
+        const min = String(now.getMinutes()).padStart(2, '0');
+        return `${dd}/${mm}/${yyyy} ${hh}:${min}`;
+      }
+
+      function getTagColor(tagName) {
+        const board = getActiveBoard();
+        const normalized = tagName.trim().toLowerCase();
+        const found = board.metadata.filterVariables.find(
+          (v) => v.name.trim().toLowerCase() === normalized
+        );
+        return found ? found.color : '#94a3b8';
+      }
+
+      function isTaskUrgent(task) {
+        return Array.isArray(task.tags) && task.tags.some((t) => t.trim().toLowerCase() === 'urgente');
+      }
+
+      function getDeadlineStatus(deadlineStr, completed) {
+        if (!deadlineStr) return null;
+        const target = new Date(deadlineStr);
+        if (Number.isNaN(target.getTime())) return null;
+        if (completed) return 'completed';
+        const now = new Date();
+        const diffHours = (target - now) / (1000 * 60 * 60);
+        if (diffHours < 0) return 'overdue';
+        if (diffHours <= 24) return 'soon';
+        return 'normal';
+      }
+
+      // -------------------------------------------------------------------
+      // 5. RENDERIZADO GLOBAL (CABECERA, FILTROS MÚLTIPLES Y SECCIONES)
+      // -------------------------------------------------------------------
+      function renderEverything() {
+        renderHeader();
+        renderFiltersBar();
+        renderAllSections();
+        updateDeleteModeUI();
+        if (!document.getElementById('boardsModal').classList.contains('hidden')) {
+          renderBoardsList();
+        }
+      }
+
+      function renderHeader() {
+        const board = getActiveBoard();
+        const { boardName, createdDate, members } = board.metadata;
+
+        document.getElementById('headerBoardTitle').textContent = boardName || 'Tabla de Tareas';
+        document.getElementById('activeBoardBtnLabel').textContent = boardName || 'Tablas';
+        document.getElementById('boardsCountPill').textContent = boardsMap.size;
+
+        document.getElementById('headerCreatedDate').innerHTML = `
+          <svg class="w-3.5 h-3.5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+          <span>Creado: ${escapeHTML(formatDateOnly(createdDate))}</span>
+        `;
+
+        const membersContainer = document.getElementById('headerMembersList');
+        if (!members || members.length === 0) {
+          membersContainer.innerHTML = `<span class="text-xs text-slate-500 italic">Sin integrantes asignados</span>`;
+        } else {
+          membersContainer.innerHTML =
+            `<span class="text-xs font-semibold text-slate-400 mr-1">Integrantes:</span>` +
+            members
+              .map((m) => {
+                const color = getTagColor(m);
+                return `
+                  <span
+                    class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium border"
+                    style="background-color: ${color}18; color: #e2e8f0; border-color: ${color}45;"
+                  >
+                    <span
+                      class="w-4 h-4 rounded-full text-white text-[10px] font-bold flex items-center justify-center uppercase"
+                      style="background-color: ${color};"
+                    >
+                      ${escapeHTML(m.charAt(0))}
+                    </span>
+                    ${escapeHTML(m)}
+                  </span>`;
+              })
+              .join('');
+        }
+      }
+
+      // Barra de Filtros Múltiples Dinámicos
+      function renderFiltersBar() {
+        const board = getActiveBoard();
+        const bar = document.getElementById('dynamicFiltersBar');
+        const vars = board.metadata.filterVariables || [];
+
+        // Limpiar filtros seleccionados que ya no existan en la metadata de la tabla
+        const validLowerNames = new Set(vars.map((v) => v.name.trim().toLowerCase()));
+        for (const sel of Array.from(selectedFilters)) {
+          if (!validLowerNames.has(sel.toLowerCase())) {
+            selectedFilters.delete(sel);
+          }
+        }
+
+        const isAllActive = selectedFilters.size === 0;
+
+        let html = `
+          <button
+            type="button"
+            data-filter="ALL"
+            class="filter-pill shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-all cursor-pointer border ${
+              isAllActive
+                ? 'bg-indigo-600 text-white border-indigo-500 shadow-sm shadow-indigo-950/60'
+                : 'bg-[#161e2e] text-slate-300 border-slate-700/80 hover:bg-slate-800'
+            }"
+          >
+            <span>Todas</span>
+            <span class="px-1.5 py-0.2 rounded-full text-[11px] ${
+              isAllActive ? 'bg-white/20 text-white' : 'bg-slate-800 text-slate-300'
+            }">${board.tasks.length}</span>
+          </button>
+        `;
+
+        vars.forEach((v) => {
+          const isSelected = Array.from(selectedFilters).some(
+            (s) => s.toLowerCase() === v.name.trim().toLowerCase()
+          );
+          const matchingCount = board.tasks.filter(
+            (t) => Array.isArray(t.tags) && t.tags.some((tag) => tag.trim().toLowerCase() === v.name.trim().toLowerCase())
+          ).length;
+
+          html += `
+            <button
+              type="button"
+              data-filter="${escapeHTML(v.name)}"
+              style="${
+                isSelected
+                  ? `background-color: ${v.color}; border-color: ${v.color}; color: #ffffff; box-shadow: 0 0 12px ${v.color}55;`
+                  : `border-color: ${v.color}55; color: #e2e8f0; background-color: ${v.color}18;`
+              }"
+              class="filter-pill shrink-0 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-all cursor-pointer border hover:brightness-110"
+            >
+              <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: ${isSelected ? '#ffffff' : v.color};"></span>
+              <span>${isSelected ? '✓ ' : ''}${escapeHTML(v.name)}</span>
+              <span class="text-[11px] opacity-85">(${matchingCount})</span>
+            </button>
+          `;
+        });
+
+        bar.innerHTML = html;
+
+        // Mostrar barra resumen de filtros múltiples activos
+        const summaryBar = document.getElementById('activeMultiFilterSummary');
+        const summaryText = document.getElementById('activeMultiFilterText');
+        if (selectedFilters.size > 0) {
+          summaryBar.classList.remove('hidden');
+          const listStr = Array.from(selectedFilters)
+            .map((f) => `"${escapeHTML(f)}"`)
+            .join(' + ');
+          summaryText.innerHTML = `Filtros activos (${selectedFilters.size}): <strong class="text-white">${listStr}</strong>`;
+        } else {
+          summaryBar.classList.add('hidden');
+        }
+
+        bar.querySelectorAll('.filter-pill').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const filterVal = btn.getAttribute('data-filter');
+            if (filterVal === 'ALL') {
+              // Selecciona "Todas" automáticamente desmarcando el resto
+              selectedFilters.clear();
+            } else {
+              // Alternar selección múltiple
+              const existingMatch = Array.from(selectedFilters).find(
+                (s) => s.toLowerCase() === filterVal.toLowerCase()
+              );
+              if (existingMatch) {
+                selectedFilters.delete(existingMatch);
+              } else {
+                selectedFilters.add(filterVal);
+              }
+            }
+            renderFiltersBar();
+            renderAllSections();
+          });
+        });
+      }
+
+      document.getElementById('resetFiltersQuickBtn').addEventListener('click', () => {
+        selectedFilters.clear();
+        renderFiltersBar();
+        renderAllSections();
+      });
+
+      // Renderizado de las 4 secciones con ocultamiento automático si quedan vacías
+      function renderAllSections() {
+        const board = getActiveBoard();
+        const container = document.getElementById('sectionsContainer');
+        const activeFiltersArr = Array.from(selectedFilters).map((f) => f.trim().toLowerCase());
+
+        // Filtrado estricto: la tarea debe cumplir TODOS los filtros seleccionados
+        const visibleTasks = board.tasks.filter((task) => {
+          if (activeFiltersArr.length === 0) return true;
+          const taskTagsLower = Array.isArray(task.tags)
+            ? task.tags.map((t) => t.trim().toLowerCase())
+            : [];
+          return activeFiltersArr.every((reqTag) => taskTagsLower.includes(reqTag));
+        });
+
+        const buckets = {
+          urgent: [],
+          group: [],
+          individual: [],
+          completed: [],
+        };
+
+        visibleTasks.forEach((task) => {
+          if (task.completed) {
+            buckets.completed.push(task);
+            return;
+          }
+          if (isTaskUrgent(task)) {
+            buckets.urgent.push(task);
+          } else if (task.scope === 'group') {
+            buckets.group.push(task);
+          } else {
+            buckets.individual.push(task);
+          }
+        });
+
+        const sectionsConfig = [
+          {
+            key: 'urgent',
+            title: 'Tareas Urgentes',
+            subtitle: 'Tareas prioritarias con etiqueta "Urgente"',
+            icon: '🚨',
+            accentBorder: 'border-rose-500/35',
+            badgeBg: 'bg-rose-500/20 text-rose-300 border border-rose-500/30',
+            items: buckets.urgent,
+          },
+          {
+            key: 'group',
+            title: 'Grupales',
+            subtitle: 'Colaboración general del equipo',
+            icon: '👥',
+            accentBorder: 'border-indigo-500/35',
+            badgeBg: 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30',
+            items: buckets.group,
+          },
+          {
+            key: 'individual',
+            title: 'Individuales',
+            subtitle: 'Responsabilidades asignadas por integrante',
+            icon: '👤',
+            accentBorder: 'border-sky-500/35',
+            badgeBg: 'bg-sky-500/20 text-sky-300 border border-sky-500/30',
+            items: buckets.individual,
+          },
+          {
+            key: 'completed',
+            title: 'Completados',
+            subtitle: 'Tareas finalizadas',
+            icon: '✅',
+            accentBorder: 'border-emerald-500/35',
+            badgeBg: 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30',
+            items: buckets.completed,
+          },
+        ];
+
+        // Ocultar automáticamente cualquier sección que tenga 0 tareas
+        const nonEmptySections = sectionsConfig.filter((sec) => sec.items.length > 0);
+
+        if (nonEmptySections.length === 0) {
+          const isFiltered = activeFiltersArr.length > 0;
+          container.innerHTML = `
+            <div class="rounded-2xl border border-dashed border-slate-800 bg-[#111827]/70 py-14 px-6 text-center space-y-3">
+              <div class="text-4xl">🔍</div>
+              <h3 class="text-base sm:text-lg font-bold text-white">
+                ${
+                  isFiltered
+                    ? 'Ninguna tarea coincide con los filtros seleccionados'
+                    : 'Esta tabla aún no tiene tareas creadas'
+                }
+              </h3>
+              <p class="text-xs sm:text-sm text-slate-400 max-w-md mx-auto">
+                ${
+                  isFiltered
+                    ? 'Prueba desmarcando alguno de los filtros activos o pulsa en "Todas" para volver a ver todo el listado.'
+                    : 'Pulsa el botón "Nueva Tarea" en la parte superior para agregar la primera actividad del grupo.'
+                }
+              </p>
+              ${
+                isFiltered
+                  ? `<div class="pt-2">
+                      <button
+                        type="button"
+                        id="emptyStateClearFiltersBtn"
+                        class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs sm:text-sm transition-colors cursor-pointer"
+                      >
+                        Mostrar todas las tareas
+                      </button>
+                    </div>`
+                  : ''
+              }
+            </div>
+          `;
+
+          const clearBtn = document.getElementById('emptyStateClearFiltersBtn');
+          if (clearBtn) {
+            clearBtn.addEventListener('click', () => {
+              selectedFilters.clear();
+              renderFiltersBar();
+              renderAllSections();
+            });
+          }
+          return;
+        }
+
+        container.innerHTML = nonEmptySections
+          .map(
+            (sec) => `
+              <section class="space-y-3" aria-labelledby="sec-heading-${sec.key}">
+                <div class="flex items-center justify-between pb-2.5 border-b ${sec.accentBorder}">
+                  <div class="flex items-center gap-2.5">
+                    <span class="text-xl" aria-hidden="true">${sec.icon}</span>
+                    <div>
+                      <h2 id="sec-heading-${sec.key}" class="text-base sm:text-lg font-extrabold text-white leading-tight">
+                        ${escapeHTML(sec.title)}
+                      </h2>
+                      <p class="text-xs text-slate-400 hidden sm:block">${escapeHTML(sec.subtitle)}</p>
+                    </div>
+                  </div>
+                  <span class="px-3 py-1 rounded-full text-xs font-extrabold ${sec.badgeBg}">
+                    ${sec.items.length}
+                  </span>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                  ${sec.items.map((task) => renderTaskCard(task)).join('')}
+                </div>
+              </section>
+            `
+          )
+          .join('');
+
+        attachTaskCardEvents();
+      }
+
+      function renderTaskCard(task) {
+        const board = getActiveBoard();
+        const isSelected = selectedTaskIds.has(task.id);
+        const urgent = isTaskUrgent(task);
+        const phases = Array.isArray(task.phases) ? task.phases : [];
+        const hasPhases = phases.length > 0;
+
+        let progressPercent = 0;
+        if (hasPhases) {
+          const doneCount = phases.filter((p) => p.done).length;
+          progressPercent = Math.round((doneCount / phases.length) * 100);
+        }
+
+        const deadlineStatus = getDeadlineStatus(task.deadline, task.completed);
+        let deadlineBadgeHTML = '';
+        if (task.deadline) {
+          let dlClasses = 'bg-[#0b0f19] text-slate-300 border-slate-700/80';
+          let dlPrefix = '🕒';
+          if (deadlineStatus === 'overdue') {
+            dlClasses = 'bg-rose-950/70 text-rose-300 border-rose-500/40 font-semibold';
+            dlPrefix = '⏰ Vencida:';
+          } else if (deadlineStatus === 'soon') {
+            dlClasses = 'bg-amber-950/70 text-amber-300 border-amber-500/40 font-semibold';
+            dlPrefix = '⏳ Próxima:';
+          }
+          deadlineBadgeHTML = `
+            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs border ${dlClasses}">
+              <span>${dlPrefix}</span>
+              <span>${escapeHTML(formatDateTime(task.deadline))}</span>
+            </span>
+          `;
+        }
+
+        const tagsHTML =
+          Array.isArray(task.tags) && task.tags.length > 0
+            ? `<div class="flex flex-wrap gap-1.5 pt-1">
+                ${task.tags
+                  .map((tag) => {
+                    const color = getTagColor(tag);
+                    return `
+                      <span
+                        class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold border"
+                        style="background-color: ${color}22; color: #f8fafc; border-color: ${color}60;"
+                      >
+                        <span class="w-1.5 h-1.5 rounded-full" style="background-color: ${color};"></span>
+                        ${escapeHTML(tag)}
+                      </span>
+                    `;
+                  })
+                  .join('')}
+              </div>`
+            : '';
+
+        let phasesBlockHTML = '';
+        if (hasPhases) {
+          const barColor =
+            progressPercent === 100
+              ? 'bg-emerald-500'
+              : urgent
+              ? 'bg-rose-500'
+              : 'bg-indigo-500';
+
+          phasesBlockHTML = `
+            <div class="mt-3 p-3 rounded-xl bg-[#0b0f19]/90 border border-slate-800 space-y-2.5">
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between text-xs font-bold">
+                  <span class="text-slate-400">Progreso (${phases.filter((p) => p.done).length}/${phases.length})</span>
+                  <span class="${progressPercent === 100 ? 'text-emerald-400' : 'text-indigo-300'}">${progressPercent}%</span>
+                </div>
+                <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                  <div class="h-full ${barColor} rounded-full transition-all duration-300" style="width: ${progressPercent}%;"></div>
+                </div>
+              </div>
+
+              <ul class="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                ${phases
+                  .map(
+                    (phase) => `
+                  <li>
+                    <label class="phase-toggle-label flex items-start gap-2 text-xs cursor-pointer select-none group p-1 rounded-lg hover:bg-[#161e2e] transition-colors">
+                      <input
+                        type="checkbox"
+                        data-task-id="${escapeHTML(task.id)}"
+                        data-phase-id="${escapeHTML(phase.id)}"
+                        ${phase.done ? 'checked' : ''}
+                        class="phase-checkbox mt-0.5 w-4 h-4 rounded border-slate-600 bg-slate-900 text-indigo-500 focus:ring-indigo-500 cursor-pointer shrink-0"
+                      />
+                      <span class="${
+                        phase.done
+                          ? 'line-through text-slate-500'
+                          : 'text-slate-300 group-hover:text-white'
+                      } break-words leading-snug">
+                        ${escapeHTML(phase.text)}
+                      </span>
+                    </label>
+                  </li>
+                `
+                  )
+                  .join('')}
+              </ul>
+            </div>
+          `;
+        }
+
+        const editedFooterHTML =
+          board.metadata.showEditedLabel && task.editedAt
+            ? `<div class="pt-2 mt-2.5 border-t border-slate-800/80 text-[11px] text-slate-500 italic flex items-center justify-end">
+                editado - ${escapeHTML(task.editedAt)}
+              </div>`
+            : '';
+
+        const cardBorderClass = isDeleteMode
+          ? isSelected
+            ? 'ring-2 ring-rose-500 border-rose-500 bg-rose-950/35 cursor-pointer'
+            : 'border-slate-700 bg-[#161e2e] hover:border-rose-400/60 cursor-pointer opacity-90'
+          : task.completed
+          ? 'border-slate-800/90 bg-[#111827]/75 opacity-75'
+          : urgent
+          ? 'border-rose-500/40 bg-[#161e2e] shadow-md shadow-black/30 hover:border-rose-400/70'
+          : 'border-slate-800 bg-[#161e2e] shadow-md shadow-black/30 hover:border-slate-700';
+
+        return `
+          <article
+            data-card-task-id="${escapeHTML(task.id)}"
+            class="task-card relative rounded-2xl border p-4 transition-all flex flex-col justify-between ${cardBorderClass}"
+          >
+            ${
+              isDeleteMode
+                ? `<div class="mb-2 flex items-center justify-between text-xs font-bold ${
+                    isSelected ? 'text-rose-400' : 'text-slate-400'
+                  }">
+                    <span>${isSelected ? '☑️ Seleccionada para eliminar' : '⬜ Toca para seleccionar'}</span>
+                  </div>`
+                : ''
+            }
+
+            <div>
+              <div class="flex items-start gap-3">
+                <input
+                  type="checkbox"
+                  data-complete-task-id="${escapeHTML(task.id)}"
+                  ${task.completed ? 'checked' : ''}
+                  aria-label="Marcar tarea como completada"
+                  class="task-complete-checkbox mt-1 w-5 h-5 rounded-md border-slate-600 bg-slate-900 text-emerald-500 focus:ring-emerald-500 cursor-pointer shrink-0"
+                />
+
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-1.5 mb-1">
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border ${
+                      task.scope === 'group'
+                        ? 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30'
+                        : 'bg-sky-500/15 text-sky-300 border-sky-500/30'
+                    }">
+                      ${task.scope === 'group' ? '👥 Grupal' : '👤 Individual'}
+                    </span>
+                  </div>
+                  <h3 class="text-base font-bold leading-snug break-words ${
+                    task.completed ? 'line-through text-slate-500' : 'text-white'
+                  }">
+                    ${escapeHTML(task.title)}
+                  </h3>
+                </div>
+
+                <!-- Botón Lápiz ✏️ en recuadro naranja -->
+                <button
+                  type="button"
+                  data-edit-task-id="${escapeHTML(task.id)}"
+                  title="Editar tarea"
+                  aria-label="Editar tarea"
+                  class="edit-task-btn shrink-0 inline-flex items-center justify-center w-9 h-9 rounded-xl bg-orange-500 hover:bg-orange-400 active:bg-orange-600 text-white border border-orange-300/50 shadow-sm shadow-orange-950/50 transition-all cursor-pointer"
+                >
+                  <span class="text-sm leading-none drop-shadow-xs" aria-hidden="true">✏️</span>
+                </button>
+              </div>
+
+              <p class="mt-2 text-sm text-slate-300 leading-relaxed break-words pl-8">
+                ${escapeHTML(task.description)}
+              </p>
+
+              ${deadlineBadgeHTML ? `<div class="mt-2.5 pl-8">${deadlineBadgeHTML}</div>` : ''}
+              ${tagsHTML ? `<div class="mt-2.5 pl-8">${tagsHTML}</div>` : ''}
+              ${phasesBlockHTML ? `<div class="pl-0 sm:pl-2">${phasesBlockHTML}</div>` : ''}
+            </div>
+
+            ${editedFooterHTML}
+          </article>
+        `;
+      }
+
+      function attachTaskCardEvents() {
+        const board = getActiveBoard();
+
+        // 1. Marcar/Desmarcar completada
+        document.querySelectorAll('.task-complete-checkbox').forEach((chk) => {
+          chk.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            if (isDeleteMode) return;
+            const id = chk.getAttribute('data-complete-task-id');
+            const task = board.tasks.find((t) => t.id === id);
+            if (task) {
+              task.completed = chk.checked;
+              renderAllSections();
+              renderFiltersBar();
+              await saveBoardToCloud(board);
+            }
+          });
+        });
+
+        // 2. Marcar/Desmarcar fases
+        document.querySelectorAll('.phase-checkbox').forEach((chk) => {
+          chk.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            if (isDeleteMode) return;
+            const taskId = chk.getAttribute('data-task-id');
+            const phaseId = chk.getAttribute('data-phase-id');
+            const task = board.tasks.find((t) => t.id === taskId);
+            if (task && Array.isArray(task.phases)) {
+              const phase = task.phases.find((p) => p.id === phaseId);
+              if (phase) {
+                phase.done = chk.checked;
+                renderAllSections();
+                await saveBoardToCloud(board);
+              }
+            }
+          });
+        });
+
+        document.querySelectorAll('.phase-toggle-label').forEach((lbl) => {
+          lbl.addEventListener('click', (e) => {
+            if (!isDeleteMode) e.stopPropagation();
+          });
+        });
+
+        // 3. Editar tarea
+        document.querySelectorAll('.edit-task-btn').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            if (isDeleteMode) return;
+            const id = btn.getAttribute('data-edit-task-id');
+            openTaskModal(id);
+          });
+        });
+
+        // 4. Modo selección para borrar
+        document.querySelectorAll('.task-card').forEach((card) => {
+          card.addEventListener('click', () => {
+            if (!isDeleteMode) return;
+            const id = card.getAttribute('data-card-task-id');
+            if (selectedTaskIds.has(id)) {
+              selectedTaskIds.delete(id);
+            } else {
+              selectedTaskIds.add(id);
+            }
+            updateDeleteModeUI();
+            renderAllSections();
+          });
+        });
+      }
+
+      // -------------------------------------------------------------------
+      // 6. MODO SELECCIÓN Y VENTANA DE ADVERTENCIA DE BORRADO ⚠️
+      // -------------------------------------------------------------------
+      const toggleDeleteModeBtn = document.getElementById('toggleDeleteModeBtn');
+      const deleteModeBtnText = document.getElementById('deleteModeBtnText');
+      const selectionHintBanner = document.getElementById('selectionHintBanner');
+      const selectedCountBadge = document.getElementById('selectedCountBadge');
+      const deleteWarningModal = document.getElementById('deleteWarningModal');
+
+      function updateDeleteModeUI() {
+        selectedCountBadge.textContent = selectedTaskIds.size;
+
+        if (isDeleteMode) {
+          toggleDeleteModeBtn.className =
+            'flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-3 sm:py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white border border-rose-500 font-semibold text-sm shadow-md shadow-rose-950/50 transition-all cursor-pointer';
+          deleteModeBtnText.textContent =
+            selectedTaskIds.size > 0
+              ? `Eliminar (${selectedTaskIds.size})`
+              : 'Salir de selección';
+          selectionHintBanner.classList.remove('hidden');
+        } else {
+          toggleDeleteModeBtn.className =
+            'flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-3 sm:py-2.5 rounded-xl bg-[#161e2e] hover:bg-rose-950/60 text-slate-200 hover:text-rose-300 border border-slate-700 hover:border-rose-500/60 font-semibold text-sm transition-all cursor-pointer';
+          deleteModeBtnText.textContent = 'Seleccionar / Borrar';
+          selectionHintBanner.classList.add('hidden');
+        }
+      }
+
+      toggleDeleteModeBtn.addEventListener('click', () => {
+        if (!isDeleteMode) {
+          isDeleteMode = true;
+          selectedTaskIds.clear();
+          updateDeleteModeUI();
+          renderAllSections();
+        } else {
+          if (selectedTaskIds.size > 0) {
+            document.getElementById('warningSelectedCount').textContent = selectedTaskIds.size;
+            deleteWarningModal.classList.remove('hidden');
+            deleteWarningModal.classList.add('flex');
+          } else {
+            isDeleteMode = false;
+            updateDeleteModeUI();
+            renderAllSections();
+          }
+        }
+      });
+
+      document.getElementById('cancelSelectionQuickBtn').addEventListener('click', () => {
+        isDeleteMode = false;
+        selectedTaskIds.clear();
+        updateDeleteModeUI();
+        renderAllSections();
+      });
+
+      document.getElementById('confirmDeleteSelectedBtn').addEventListener('click', async () => {
+        const board = getActiveBoard();
+        board.tasks = board.tasks.filter((t) => !selectedTaskIds.has(t.id));
+        selectedTaskIds.clear();
+        isDeleteMode = false;
+        deleteWarningModal.classList.add('hidden');
+        deleteWarningModal.classList.remove('flex');
+        updateDeleteModeUI();
+        renderFiltersBar();
+        renderAllSections();
+        await saveBoardToCloud(board);
+      });
+
+      document.getElementById('backKeepSelectionBtn').addEventListener('click', () => {
+        deleteWarningModal.classList.add('hidden');
+        deleteWarningModal.classList.remove('flex');
+      });
+
+      document.getElementById('deselectAndExitBtn').addEventListener('click', () => {
+        selectedTaskIds.clear();
+        isDeleteMode = false;
+        deleteWarningModal.classList.add('hidden');
+        deleteWarningModal.classList.remove('flex');
+        updateDeleteModeUI();
+        renderAllSections();
+      });
+
+      // -------------------------------------------------------------------
+      // 7. MODAL DE AGREGAR / EDITAR TAREA
+      // -------------------------------------------------------------------
+      const taskModal = document.getElementById('taskModal');
+      const taskForm = document.getElementById('taskForm');
+      const taskFormError = document.getElementById('taskFormError');
+      const individualMemberSection = document.getElementById('individualMemberSection');
+
+      function updateIndividualSectionVisibility() {
+        const selectedScope = document.querySelector('input[name="taskScope"]:checked')?.value || 'group';
+        if (selectedScope === 'individual') {
+          individualMemberSection.classList.remove('hidden');
+          renderIndividualMembersSelector();
+        } else {
+          individualMemberSection.classList.add('hidden');
+        }
+      }
+
+      document.querySelectorAll('input[name="taskScope"]').forEach((radio) => {
+        radio.addEventListener('change', () => {
+          taskFormError.classList.add('hidden');
+          updateIndividualSectionVisibility();
+        });
+      });
+
+      function renderIndividualMembersSelector() {
+        const board = getActiveBoard();
+        const container = document.getElementById('individualMembersQuickSelect');
+        const members = board.metadata.members || [];
+
+        if (members.length === 0) {
+          container.innerHTML = `
+            <span class="text-xs text-amber-300 bg-amber-950/60 border border-amber-500/40 px-3 py-2 rounded-xl">
+              No hay integrantes registrados en Metadata (⚙️). Agrega al menos un integrante primero para crear tareas individuales.
+            </span>
+          `;
+          return;
+        }
+
+        container.innerHTML = members
+          .map((memberName) => {
+            const color = getTagColor(memberName);
+            const isSelected = modalTags.some((t) => t.trim().toLowerCase() === memberName.trim().toLowerCase());
+            return `
+              <button
+                type="button"
+                data-toggle-member-tag="${escapeHTML(memberName)}"
+                style="${
+                  isSelected
+                    ? `background-color: ${color}; color: #ffffff; border-color: ${color};`
+                    : `background-color: #0b0f19; color: #e2e8f0; border-color: ${color}70;`
+                }"
+                class="toggle-member-tag-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all cursor-pointer hover:brightness-110"
+              >
+                <span class="w-2 h-2 rounded-full" style="background-color: ${isSelected ? '#ffffff' : color};"></span>
+                <span>${isSelected ? '✓ ' : '+ '}${escapeHTML(memberName)}</span>
+              </button>
+            `;
+          })
+          .join('');
+
+        container.querySelectorAll('.toggle-member-tag-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const name = btn.getAttribute('data-toggle-member-tag');
+            const existingIdx = modalTags.findIndex((t) => t.trim().toLowerCase() === name.trim().toLowerCase());
+            if (existingIdx >= 0) {
+              modalTags.splice(existingIdx, 1);
+            } else {
+              modalTags.push(name);
+            }
+            taskFormError.classList.add('hidden');
+            renderIndividualMembersSelector();
+            renderModalTags();
+          });
+        });
+      }
+
+      function openTaskModal(taskId = null) {
+        const board = getActiveBoard();
+        taskFormError.classList.add('hidden');
+        const editingIdInput = document.getElementById('editingTaskId');
+        const modalTitle = document.getElementById('taskModalTitle');
+        const titleInput = document.getElementById('taskTitleInput');
+        const descInput = document.getElementById('taskDescInput');
+        const deadlineInput = document.getElementById('taskDeadlineInput');
+        const scopeRadios = document.querySelectorAll('input[name="taskScope"]');
+
+        if (taskId) {
+          const task = board.tasks.find((t) => t.id === taskId);
+          if (!task) return;
+          editingIdInput.value = task.id;
+          modalTitle.innerHTML = `<span>✏️ Editar Tarea</span>`;
+          titleInput.value = task.title;
+          descInput.value = task.description;
+          deadlineInput.value = task.deadline || '';
+          scopeRadios.forEach((r) => (r.checked = r.value === task.scope));
+          modalPhases = Array.isArray(task.phases) ? structuredClone(task.phases) : [];
+          modalTags = Array.isArray(task.tags) ? [...task.tags] : [];
+        } else {
+          editingIdInput.value = '';
+          modalTitle.innerHTML = `<span>➕ Nueva Tarea</span>`;
+          titleInput.value = '';
+          descInput.value = '';
+          deadlineInput.value = '';
+          scopeRadios.forEach((r) => (r.checked = r.value === 'group'));
+          modalPhases = [];
+          modalTags = [];
+        }
+
+        updateIndividualSectionVisibility();
+        renderModalPhases();
+        renderModalTags();
+        taskModal.classList.remove('hidden');
+        taskModal.classList.add('flex');
+        setTimeout(() => titleInput.focus(), 50);
+      }
+
+      function closeTaskModal() {
+        taskModal.classList.add('hidden');
+        taskModal.classList.remove('flex');
+      }
+
+      function renderModalPhases() {
+        const counter = document.getElementById('phaseCounterBadge');
+        const list = document.getElementById('modalPhasesList');
+        const addBtn = document.getElementById('addPhaseBtn');
+        const input = document.getElementById('phaseInput');
+
+        counter.textContent = `${modalPhases.length} / ${MAX_PHASES}`;
+        if (modalPhases.length >= MAX_PHASES) {
+          counter.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30';
+          addBtn.disabled = true;
+          addBtn.classList.add('opacity-50', 'cursor-not-allowed');
+          input.disabled = true;
+          input.placeholder = 'Límite máximo de 20 fases alcanzado';
+        } else {
+          counter.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30';
+          addBtn.disabled = false;
+          addBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+          input.disabled = false;
+          input.placeholder = 'Ej. Tienda Norte, Tienda Centro...';
+        }
+
+        if (modalPhases.length === 0) {
+          list.innerHTML = `<span class="text-xs text-slate-500 italic">Sin fases agregadas (opcional).</span>`;
+          return;
+        }
+
+        list.innerHTML = modalPhases
+          .map(
+            (p, idx) => `
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#0b0f19] border border-slate-700 text-xs font-medium text-slate-200">
+              <span class="text-indigo-400 font-bold">${idx + 1}.</span>
+              <span>${escapeHTML(p.text)}</span>
+              <button
+                type="button"
+                data-remove-phase-idx="${idx}"
+                class="remove-phase-btn ml-1 text-slate-400 hover:text-rose-400 font-bold cursor-pointer"
+                aria-label="Eliminar fase"
+              >
+                ✕
+              </button>
+            </span>
+          `
+          )
+          .join('');
+
+        list.querySelectorAll('.remove-phase-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.getAttribute('data-remove-phase-idx'));
+            modalPhases.splice(idx, 1);
+            renderModalPhases();
+          });
+        });
+      }
+
+      function addPhasesFromInput() {
+        const input = document.getElementById('phaseInput');
+        const raw = input.value.trim();
+        if (!raw) return;
+
+        const items = raw
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
+
+        for (const text of items) {
+          if (modalPhases.length >= MAX_PHASES) break;
+          modalPhases.push({
+            id: 'ph-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+            text,
+            done: false,
+          });
+        }
+
+        input.value = '';
+        renderModalPhases();
+      }
+
+      document.getElementById('addPhaseBtn').addEventListener('click', addPhasesFromInput);
+      document.getElementById('phaseInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          addPhasesFromInput();
+        }
+      });
+
+      function renderModalTags() {
+        const board = getActiveBoard();
+        const quickContainer = document.getElementById('metadataTagsQuickSelect');
+        const selectedContainer = document.getElementById('selectedTaskTagsList');
+
+        quickContainer.innerHTML = board.metadata.filterVariables
+          .map((v) => {
+            const isSelected = modalTags.some((t) => t.toLowerCase() === v.name.toLowerCase());
+            return `
+              <button
+                type="button"
+                data-toggle-meta-tag="${escapeHTML(v.name)}"
+                style="${
+                  isSelected
+                    ? `background-color: ${v.color}; color: #fff; border-color: ${v.color};`
+                    : `background-color: #0b0f19; color: #e2e8f0; border-color: ${v.color}65;`
+                }"
+                class="toggle-meta-tag-btn inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border transition-all cursor-pointer hover:brightness-110"
+              >
+                <span class="w-2 h-2 rounded-full" style="background-color: ${isSelected ? '#fff' : v.color};"></span>
+                <span>${isSelected ? '✓ ' : '+ '}${escapeHTML(v.name)}</span>
+              </button>
+            `;
+          })
+          .join('');
+
+        quickContainer.querySelectorAll('.toggle-meta-tag-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const name = btn.getAttribute('data-toggle-meta-tag');
+            const existingIdx = modalTags.findIndex((t) => t.toLowerCase() === name.toLowerCase());
+            if (existingIdx >= 0) {
+              modalTags.splice(existingIdx, 1);
+            } else {
+              modalTags.push(name);
+            }
+            taskFormError.classList.add('hidden');
+            renderModalTags();
+            renderIndividualMembersSelector();
+          });
+        });
+
+        if (modalTags.length === 0) {
+          selectedContainer.innerHTML = `<span class="text-xs text-slate-500 italic">Ninguna etiqueta seleccionada.</span>`;
+        } else {
+          selectedContainer.innerHTML = modalTags
+            .map((tag, idx) => {
+              const color = getTagColor(tag);
+              return `
+                <span
+                  class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border"
+                  style="background-color: ${color}25; color: #f8fafc; border-color: ${color}60;"
+                >
+                  <span>${escapeHTML(tag)}</span>
+                  <button
+                    type="button"
+                    data-remove-tag-idx="${idx}"
+                    class="remove-tag-btn font-bold hover:text-rose-300 cursor-pointer"
+                    aria-label="Quitar etiqueta"
+                  >
+                    ✕
+                  </button>
+                </span>
+              `;
+            })
+            .join('');
+
+          selectedContainer.querySelectorAll('.remove-tag-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const idx = Number(btn.getAttribute('data-remove-tag-idx'));
+              modalTags.splice(idx, 1);
+              renderModalTags();
+              renderIndividualMembersSelector();
+            });
+          });
+        }
+      }
+
+      function addCustomTagFromInput() {
+        const input = document.getElementById('customTagInput');
+        const val = input.value.trim();
+        if (!val) return;
+        if (!modalTags.some((t) => t.toLowerCase() === val.toLowerCase())) {
+          modalTags.push(val);
+        }
+        input.value = '';
+        renderModalTags();
+        renderIndividualMembersSelector();
+      }
+
+      document.getElementById('addCustomTagBtn').addEventListener('click', addCustomTagFromInput);
+      document.getElementById('customTagInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          addCustomTagFromInput();
+        }
+      });
+
+      taskForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const board = getActiveBoard();
+        const title = document.getElementById('taskTitleInput').value.trim();
+        const description = document.getElementById('taskDescInput').value.trim();
+        const deadline = document.getElementById('taskDeadlineInput').value;
+        const scope = document.querySelector('input[name="taskScope"]:checked')?.value || 'group';
+        const editingId = document.getElementById('editingTaskId').value;
+
+        if (!title || !description) {
+          taskFormError.textContent = 'Por favor completa el nombre y la descripción de la tarea.';
+          taskFormError.classList.remove('hidden');
+          return;
+        }
+
+        if (scope === 'individual') {
+          const membersNormalized = (board.metadata.members || []).map((m) => m.trim().toLowerCase());
+          const hasMemberTag = modalTags.some((tag) => membersNormalized.includes(tag.trim().toLowerCase()));
+          if (!hasMemberTag) {
+            taskFormError.textContent =
+              'Para una tarea Individual debes asignar obligatoriamente la etiqueta de al menos un integrante de la tabla.';
+            taskFormError.classList.remove('hidden');
+            individualMemberSection.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            return;
+          }
+        }
+
+        if (editingId) {
+          const task = board.tasks.find((t) => t.id === editingId);
+          if (task) {
+            task.title = title;
+            task.description = description;
+            task.scope = scope;
+            task.deadline = deadline;
+            task.phases = modalPhases;
+            task.tags = modalTags;
+            task.editedAt = getNowFormatted();
+          }
+        } else {
+          board.tasks.unshift({
+            id: 'task-' + Date.now(),
+            title,
+            description,
+            scope,
+            completed: false,
+            deadline,
+            phases: modalPhases,
+            tags: modalTags,
+            editedAt: null,
+          });
+        }
+
+        closeTaskModal();
+        renderFiltersBar();
+        renderAllSections();
+        await saveBoardToCloud(board);
+      });
+
+      document.getElementById('openNewTaskBtn').addEventListener('click', () => {
+        if (isDeleteMode) {
+          isDeleteMode = false;
+          selectedTaskIds.clear();
+          updateDeleteModeUI();
+          renderAllSections();
+        }
+        openTaskModal(null);
+      });
+      document.getElementById('closeTaskModalBtn').addEventListener('click', closeTaskModal);
+      document.getElementById('cancelTaskModalBtn').addEventListener('click', closeTaskModal);
+
+      // -------------------------------------------------------------------
+      // 8. MODAL DE METADATA (ENGRANE ⚙️) + RESPALDO EN DRIVE (.XLSX)
+      // -------------------------------------------------------------------
+      const metadataModal = document.getElementById('metadataModal');
+      const driveBackupFeedback = document.getElementById('driveBackupFeedback');
+
+      function openMetadataModal() {
+        const board = getActiveBoard();
+        driveBackupFeedback.classList.add('hidden');
+        document.getElementById('metaBoardNameInput').value = board.metadata.boardName;
+        document.getElementById('metaCreatedDateInput').value = board.metadata.createdDate;
+        document.getElementById('metaShowEditedToggle').checked = Boolean(
+          board.metadata.showEditedLabel
+        );
+        renderMetadataMembers();
+        renderMetadataFilterVars();
+        metadataModal.classList.remove('hidden');
+        metadataModal.classList.add('flex');
+      }
+
+      async function closeMetadataModal() {
+        const board = getActiveBoard();
+        const newName = document.getElementById('metaBoardNameInput').value.trim();
+        if (newName) {
+          board.metadata.boardName = newName;
+        }
+        board.metadata.createdDate = document.getElementById('metaCreatedDateInput').value;
+        board.metadata.showEditedLabel = document.getElementById('metaShowEditedToggle').checked;
+
+        normalizeBoardData(board, board.id);
+        metadataModal.classList.add('hidden');
+        metadataModal.classList.remove('flex');
+        renderEverything();
+        await saveBoardToCloud(board);
+      }
+
+      function renderMetadataMembers() {
+        const board = getActiveBoard();
+        const container = document.getElementById('metaMembersChips');
+        if (board.metadata.members.length === 0) {
+          container.innerHTML = `<span class="text-xs text-slate-500 italic">No hay integrantes registrados.</span>`;
+          return;
+        }
+        container.innerHTML = board.metadata.members
+          .map((member, idx) => {
+            const color = getTagColor(member);
+            return `
+              <span
+                class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0b0f19] border text-xs font-semibold text-slate-200"
+                style="border-color: ${color}65;"
+              >
+                <span class="w-2 h-2 rounded-full" style="background-color: ${color};"></span>
+                <span>${escapeHTML(member)}</span>
+                <button
+                  type="button"
+                  data-remove-member-idx="${idx}"
+                  class="remove-member-btn text-slate-400 hover:text-rose-400 font-bold cursor-pointer ml-0.5"
+                  aria-label="Eliminar integrante"
+                >
+                  ✕
+                </button>
+              </span>
+            `;
+          })
+          .join('');
+
+        container.querySelectorAll('.remove-member-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.getAttribute('data-remove-member-idx'));
+            const removedMember = board.metadata.members[idx];
+            board.metadata.members.splice(idx, 1);
+
+            if (removedMember && removedMember.trim().toLowerCase() !== 'urgente') {
+              board.metadata.filterVariables = board.metadata.filterVariables.filter(
+                (v) => v.name.trim().toLowerCase() !== removedMember.trim().toLowerCase()
+              );
+            }
+
+            renderMetadataMembers();
+            renderMetadataFilterVars();
+          });
+        });
+      }
+
+      function addMemberFromInput() {
+        const board = getActiveBoard();
+        const input = document.getElementById('newMemberInput');
+        const val = input.value.trim();
+        if (!val) return;
+        if (!board.metadata.members.some((m) => m.toLowerCase() === val.toLowerCase())) {
+          board.metadata.members.push(val);
+          normalizeBoardData(board, board.id);
+          renderMetadataMembers();
+          renderMetadataFilterVars();
+        }
+        input.value = '';
+      }
+
+      document.getElementById('addMemberBtn').addEventListener('click', addMemberFromInput);
+      document.getElementById('newMemberInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          addMemberFromInput();
+        }
+      });
+
+      function renderMetadataFilterVars() {
+        const board = getActiveBoard();
+        const list = document.getElementById('metaFilterVarsList');
+        list.innerHTML = board.metadata.filterVariables
+          .map(
+            (v, idx) => `
+            <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[#0b0f19] border border-slate-800">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <input
+                  type="color"
+                  data-color-var-idx="${idx}"
+                  value="${escapeHTML(v.color)}"
+                  class="update-var-color w-7 h-7 rounded-lg cursor-pointer shrink-0"
+                  title="Cambiar color"
+                />
+                <span class="text-sm font-semibold text-slate-200 truncate">${escapeHTML(v.name)}</span>
+                ${
+                  v.locked
+                    ? `<span class="text-[11px] px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300 font-medium border border-rose-500/30">Por defecto</span>`
+                    : v.isMember
+                    ? `<span class="text-[11px] px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-300 font-medium border border-sky-500/30">Integrante</span>`
+                    : ''
+                }
+              </div>
+              ${
+                v.locked
+                  ? `<span class="text-xs text-slate-500 pr-2">Fija</span>`
+                  : `<button
+                      type="button"
+                      data-delete-var-idx="${idx}"
+                      class="delete-filter-var-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-rose-400 hover:bg-rose-950/60 transition-colors cursor-pointer"
+                    >
+                      Eliminar
+                    </button>`
+              }
+            </div>
+          `
+          )
+          .join('');
+
+        list.querySelectorAll('.update-var-color').forEach((picker) => {
+          picker.addEventListener('input', (e) => {
+            const idx = Number(picker.getAttribute('data-color-var-idx'));
+            board.metadata.filterVariables[idx].color = e.target.value;
+            renderMetadataMembers();
+          });
+        });
+
+        list.querySelectorAll('.delete-filter-var-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.getAttribute('data-delete-var-idx'));
+            board.metadata.filterVariables.splice(idx, 1);
+            renderMetadataFilterVars();
+          });
+        });
+      }
+
+      document.getElementById('addFilterVarBtn').addEventListener('click', () => {
+        const board = getActiveBoard();
+        const nameInput = document.getElementById('newFilterVarName');
+        const colorInput = document.getElementById('newFilterVarColor');
+        const name = nameInput.value.trim();
+        const color = colorInput.value || '#3b82f6';
+        if (!name) return;
+
+        const exists = board.metadata.filterVariables.some(
+          (v) => v.name.toLowerCase() === name.toLowerCase()
+        );
+        if (!exists) {
+          board.metadata.filterVariables.push({
+            id: 'var-' + Date.now(),
+            name,
+            color,
+            locked: false,
+          });
+          renderMetadataFilterVars();
+        }
+        nameInput.value = '';
+      });
+
+      // -------------------------------------------------------------------
+      // 9. EXPORTACIÓN EXCEL (.XLSX) PARA RESPALDO EN GOOGLE DRIVE / SHEETS
+      // -------------------------------------------------------------------
+      document.getElementById('backupToDriveBtn').addEventListener('click', () => {
+        const board = getActiveBoard();
+        const boardTitle = document.getElementById('metaBoardNameInput').value.trim() || board.metadata.boardName || 'Tabla_Tareas';
+        const createdDate = document.getElementById('metaCreatedDateInput').value || board.metadata.createdDate || '';
+
+        // Hoja 1: Tareas completas
+        const tasksRows = board.tasks.map((task, idx) => {
+          const phases = Array.isArray(task.phases) ? task.phases : [];
+          const hasPhases = phases.length > 0;
+          const doneCount = phases.filter((p) => p.done).length;
+          const progressPct = hasPhases ? Math.round((doneCount / phases.length) * 100) + '%' : 'N/A';
+
+          let sectionName = 'Individuales';
+          if (task.completed) sectionName = 'Completados';
+          else if (isTaskUrgent(task)) sectionName = 'Tareas Urgentes';
+          else if (task.scope === 'group') sectionName = 'Grupales';
+
+          const phasesDetail = hasPhases
+            ? phases.map((p) => `${p.done ? '[✓]' : '[ ]'} ${p.text}`).join(' | ')
+            : 'Sin fases';
+
+          return {
+            '#': idx + 1,
+            'Sección': sectionName,
+            'Nombre de la Tarea': task.title,
+            'Descripción': task.description,
+            'Modalidad': task.scope === 'group' ? 'Grupal' : 'Individual',
+            'Estado': task.completed ? 'Completada' : 'Pendiente',
+            'Etiquetas e Integrantes': Array.isArray(task.tags) && task.tags.length > 0 ? task.tags.join(', ') : 'Sin etiquetas',
+            'Fecha Límite': task.deadline ? formatDateTime(task.deadline) : 'Sin fecha límite',
+            'Progreso (%)': progressPct,
+            'Detalle de Fases': phasesDetail,
+            'Última Edición': task.editedAt ? `editado - ${task.editedAt}` : 'Sin ediciones',
+          };
+        });
+
+        if (tasksRows.length === 0) {
+          tasksRows.push({
+            '#': '-',
+            'Sección': '-',
+            'Nombre de la Tarea': 'Sin tareas registradas en esta tabla',
+            'Descripción': '',
+            'Modalidad': '',
+            'Estado': '',
+            'Etiquetas e Integrantes': '',
+            'Fecha Límite': '',
+            'Progreso (%)': '',
+            'Detalle de Fases': '',
+            'Última Edición': '',
+          });
+        }
+
+        // Hoja 2: Metadata de la Tabla
+        const metaRows = [
+          { 'Campo': 'Nombre de la Tabla', 'Valor': boardTitle },
+          { 'Campo': 'Fecha de Creación', 'Valor': formatDateOnly(createdDate) },
+          { 'Campo': 'Fecha y Hora de Respaldo', 'Valor': getNowFormatted() },
+          { 'Campo': 'Integrantes', 'Valor': (board.metadata.members || []).join(', ') || 'Ninguno' },
+          {
+            'Campo': 'Variables de Filtro',
+            'Valor': (board.metadata.filterVariables || []).map((v) => `${v.name} (${v.color})`).join(', '),
+          },
+          { 'Campo': 'Total de Tareas', 'Valor': board.tasks.length },
+        ];
+
+        try {
+          const wb = XLSX.utils.book_new();
+          const wsTasks = XLSX.utils.json_to_sheet(tasksRows);
+          const wsMeta = XLSX.utils.json_to_sheet(metaRows);
+
+          // Ajustar anchos de columna para mejor lectura en Google Sheets
+          wsTasks['!cols'] = [
+            { wch: 5 },
+            { wch: 18 },
+            { wch: 32 },
+            { wch: 45 },
+            { wch: 14 },
+            { wch: 14 },
+            { wch: 28 },
+            { wch: 20 },
+            { wch: 14 },
+            { wch: 45 },
+            { wch: 24 },
+          ];
+          wsMeta['!cols'] = [{ wch: 26 }, { wch: 55 }];
+
+          XLSX.utils.book_append_sheet(wb, wsTasks, 'Tareas');
+          XLSX.utils.book_append_sheet(wb, wsMeta, 'Metadata');
+
+          const safeFileName = boardTitle
+            .replace(/[^a-zA-Z0-9áéíóúÁÉÍÓÚñÑ\s_-]/g, '')
+            .trim()
+            .replace(/\s+/g, '_');
+          const stamp = new Date().toISOString().slice(0, 10);
+          const finalFileName = `Respaldo_${safeFileName || 'Tabla'}_${stamp}.xlsx`;
+
+          XLSX.writeFile(wb, finalFileName);
+
+          document.getElementById('driveBackupFeedbackTitle').textContent =
+            `✅ Archivo "${finalFileName}" descargado correctamente.`;
+          driveBackupFeedback.classList.remove('hidden');
+        } catch (err) {
+          console.error('Error generando respaldo Excel:', err);
+        }
+      });
+
+      document.getElementById('openMetadataBtn').addEventListener('click', openMetadataModal);
+      document.getElementById('closeMetadataModalBtn').addEventListener('click', closeMetadataModal);
+      document.getElementById('saveMetadataBtn').addEventListener('click', closeMetadataModal);
+
+      // -------------------------------------------------------------------
+      // 10. GESTOR DE MÚLTIPLES TABLAS DE TRABAJO
+      // -------------------------------------------------------------------
+      const boardsModal = document.getElementById('boardsModal');
+      const boardsModalError = document.getElementById('boardsModalError');
+      const deleteBoardConfirmModal = document.getElementById('deleteBoardConfirmModal');
+
+      function openBoardsModal() {
+        boardsModalError.classList.add('hidden');
+        renderBoardsList();
+        boardsModal.classList.remove('hidden');
+        boardsModal.classList.add('flex');
+      }
+
+      function closeBoardsModal() {
+        boardsModal.classList.add('hidden');
+        boardsModal.classList.remove('flex');
+      }
+
+      function renderBoardsList() {
+        const container = document.getElementById('boardsListContainer');
+        const boardsArray = Array.from(boardsMap.values());
+        const canDeleteBoards = boardsArray.length > 1;
+
+        container.innerHTML = boardsArray
+          .map((b) => {
+            const isCurrent = b.id === activeBoardId;
+            const taskCount = Array.isArray(b.tasks) ? b.tasks.length : 0;
+            const membersCount = Array.isArray(b.metadata?.members) ? b.metadata.members.length : 0;
+
+            return `
+              <div
+                class="flex items-center justify-between gap-3 p-3.5 rounded-xl border transition-all ${
+                  isCurrent
+                    ? 'bg-indigo-950/45 border-indigo-500/60 shadow-sm'
+                    : 'bg-[#0b0f19] border-slate-800 hover:border-slate-700'
+                }"
+              >
+                <button
+                  type="button"
+                  data-select-board-id="${escapeHTML(b.id)}"
+                  class="select-board-btn flex-1 text-left min-w-0 cursor-pointer"
+                >
+                  <div class="flex items-center gap-2">
+                    <span class="text-base">${isCurrent ? '📂' : '📁'}</span>
+                    <span class="font-bold text-sm text-white truncate">${escapeHTML(b.metadata.boardName)}</span>
+                    ${
+                      isCurrent
+                        ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/30 text-indigo-200 border border-indigo-400/40 shrink-0">Activa</span>`
+                        : ''
+                    }
+                  </div>
+                  <div class="mt-1 text-xs text-slate-400 flex items-center gap-3 pl-6">
+                    <span>📋 ${taskCount} tarea(s)</span>
+                    <span>👥 ${membersCount} integrante(s)</span>
+                  </div>
+                </button>
+
+                ${
+                  canDeleteBoards
+                    ? `<button
+                        type="button"
+                        data-delete-board-id="${escapeHTML(b.id)}"
+                        data-delete-board-name="${escapeHTML(b.metadata.boardName)}"
+                        title="Eliminar esta tabla"
+                        class="trigger-delete-board-btn shrink-0 p-2 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-950/60 transition-colors cursor-pointer"
+                      >
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                        </svg>
+                      </button>`
+                    : ''
+                }
+              </div>
+            `;
+          })
+          .join('');
+
+        container.querySelectorAll('.select-board-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const targetId = btn.getAttribute('data-select-board-id');
+            if (boardsMap.has(targetId)) {
+              activeBoardId = targetId;
+              selectedFilters.clear();
+              isDeleteMode = false;
+              selectedTaskIds.clear();
+              closeBoardsModal();
+              renderEverything();
+            }
+          });
+        });
+
+        container.querySelectorAll('.trigger-delete-board-btn').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            pendingDeleteBoardId = btn.getAttribute('data-delete-board-id');
+            const name = btn.getAttribute('data-delete-board-name');
+            document.getElementById('deleteBoardTargetName').textContent = name;
+            deleteBoardConfirmModal.classList.remove('hidden');
+            deleteBoardConfirmModal.classList.add('flex');
+          });
+        });
+      }
+
+      document.getElementById('createBoardForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const nameInput = document.getElementById('newBoardNameInput');
+        const membersInput = document.getElementById('newBoardMembersInput');
+        const boardName = nameInput.value.trim();
+
+        if (!boardName) {
+          boardsModalError.textContent = 'Por favor escribe un nombre para la nueva tabla.';
+          boardsModalError.classList.remove('hidden');
+          return;
+        }
+
+        const initialMembers = membersInput.value
+          .split(',')
+          .map((m) => m.trim())
+          .filter(Boolean);
+
+        const newBoardId = 'board-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+        const rawNewBoard = {
+          id: newBoardId,
+          createdAtTimestamp: Date.now(),
+          metadata: {
+            boardName,
+            createdDate: new Date().toISOString().slice(0, 10),
+            members: initialMembers,
+            showEditedLabel: true,
+            filterVariables: [
+              { id: 'var-urgente', name: 'Urgente', color: '#ef4444', locked: true },
+            ],
+          },
+          tasks: [],
+        };
+
+        const normalizedBoard = normalizeBoardData(rawNewBoard, newBoardId);
+        boardsMap.set(newBoardId, normalizedBoard);
+        activeBoardId = newBoardId;
+        selectedFilters.clear();
+        isDeleteMode = false;
+        selectedTaskIds.clear();
+
+        nameInput.value = '';
+        membersInput.value = '';
+        closeBoardsModal();
+        renderEverything();
+        await saveBoardToCloud(normalizedBoard);
+      });
+
+      document.getElementById('cancelDeleteBoardBtn').addEventListener('click', () => {
+        pendingDeleteBoardId = null;
+        deleteBoardConfirmModal.classList.add('hidden');
+        deleteBoardConfirmModal.classList.remove('flex');
+      });
+
+      document.getElementById('confirmDeleteBoardBtn').addEventListener('click', async () => {
+        if (!pendingDeleteBoardId || boardsMap.size <= 1) return;
+        const targetId = pendingDeleteBoardId;
+        pendingDeleteBoardId = null;
+        deleteBoardConfirmModal.classList.add('hidden');
+        deleteBoardConfirmModal.classList.remove('flex');
+
+        await deleteBoardFromCloud(targetId);
+
+        if (activeBoardId === targetId) {
+          const nextFirst = boardsMap.keys().next().value;
+          if (nextFirst) activeBoardId = nextFirst;
+          selectedFilters.clear();
+          isDeleteMode = false;
+          selectedTaskIds.clear();
+        }
+        renderEverything();
+      });
+
+      document.getElementById('openBoardsModalBtn').addEventListener('click', openBoardsModal);
+      document.getElementById('closeBoardsModalBtn').addEventListener('click', closeBoardsModal);
+
+      // Cerrar modales al pulsar en el fondo oscuro
+      [taskModal, metadataModal, boardsModal, deleteWarningModal, deleteBoardConfirmModal].forEach((overlay) => {
+        overlay.addEventListener('click', (e) => {
+          if (e.target === overlay) {
+            if (overlay === metadataModal) closeMetadataModal();
+            else {
+              overlay.classList.add('hidden');
+              overlay.classList.remove('flex');
+            }
+          }
+        });
+      });
+
+      // -------------------------------------------------------------------
+      // 11. ARRANQUE INICIAL
+      // -------------------------------------------------------------------
+      renderEverything();
+      await initRealtimeSync();
+    })();
+  </script>
+</body>
+</html>
