@@ -198,7 +198,7 @@
                 <option value="" disabled selected>Seleccione...</option>
                 <option value="José Reina">José Reina</option>
                 <option value="Guillermo Rodríguez">Guillermo Rodríguez</option>
-                <option value="Alexandra Guaimare">José Díaz</option>
+                <option value="José Díaz">José Díaz</option>
             </select>
         </div>
 
@@ -263,20 +263,11 @@
             const nombre = document.getElementById('nombre').value;
             const cargo = document.getElementById('cargo').value;
             const region = document.getElementById('region').value;
-            const minorista1 = document.getElementById('minorista').value;
-            const minorista2 = document.getElementById('minorista2').value;
-            const cantidad = document.getElementById('cantidad').value;
 
             // Validar que se seleccionó nombre y el primer minorista
-            if (!nombre || !minorista1) {
+            if (!nombre) {
                 alert("Por favor, selecciona tu nombre y al menos el primer minorista objetivo antes de copiar.");
                 return;
-            }
-
-            // Unir minoristas si el segundo está visible y seleccionado
-            let textoMinoristas = minorista1;
-            if (document.getElementById('grupo-minorista-2').style.display !== 'none' && minorista2) {
-                textoMinoristas += ` y ${minorista2}`;
             }
 
             const texto = `*REPORTE DIARIO DE ACTIVIDADES*
@@ -287,7 +278,7 @@
 
 * *Cargo:* ${cargo}
 
-* *Región/Ruta:* Barquisimeto | ${region}
+* *Región/Ruta:* Barquisimeto | ${region}`
 
             // Copiar al portapapeles
             navigator.clipboard.writeText(texto).then(() => {
