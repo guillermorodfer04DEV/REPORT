@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Generador de Reportes a Excel - Comisiones</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f7f6;
+            margin: 0;
+            padding: 20px;
+            color: #333;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: #fff;
+            padding: 20px 30px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #107c41; 
+            text-align: center;
+        }
+        textarea {
+            width: 100%;
+            height: 200px;
+            padding: 10px;
+            border: 2px solid #ccc;
+            border-radius: 4px;
+            resize: vertical;
+            font-family: monospace;
+            box-sizing: border-box;
+        }
+        .button-group {
+            margin: 15px 0;
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+        }
+        button {
+            padding: 12px 24px;
+            background-color: #0056b3;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            transition: 0.2s;
+        }
+        button:hover {
+            background-color: #004494;
+        }
+        .btn-success {
+            background-color: #107c41;
+        }
+        .btn-success:hover {
+            background-color: #0c5e31;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+            font-size: 13px;
+            white-space: nowrap;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: left;
+        }
+        th {
+            background-color: #107c41;
+            color: white;
+        }
+        tr:nth-child(even) {
+            background-color: #f8f9fa;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Extractor de Datos para Reporte de Comisiones</h1>
+    <p>Pega todos los reportes de WhatsApp abajo. El sistema es capaz de leer formatos desordenados, con faltas de ortografía o símbolos omitidos.</p>
+    
+    <textarea id="inputText" placeholder="Pega los reportes aquí..."></textarea>
+    
+    <div class="button-group">
+        <button onclick="procesarTexto()">1. Procesar Datos</button>
+        <button class="btn-success" onclick="copiarExcel()" id="btnCopiar" style="display:none;">2. Copiar para Excel</button>
+    </div>
+
+    <div id="resultadoContainer" style="overflow-x: auto;">
+        <table id="tablaResultados" style="display:none;">
+            <thead>
+                <tr>
+                    <th>A: IMEI</th>
+                    <th>B: MODELO</th>
+                    <th>C: FECHA</th>
+                    <th>D: LOCAL</th>
+                    <th>E: TIENDA</th>
+                    <th>F: CIUDAD</th>
+                    <th>G: SUPERVISOR</th>
+                    <th>H: VENDEDOR</th>
+                    <th>I: TELÉFONO</th>
+                    <th>J: CORREO</th>
+                    <th>K: COMISIÓN</th>
+                </tr>
+            </thead>
+            <tbody id="tablaBody">
+                <!-- Datos procesados aquí -->
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    // Base de datos de vendedores
+    const baseDatosCorreos = {
+        "adriana cordero": "548033029",
+        "albert valero": "1234519906",
+        "aliskar carrasco": "oscarmoralescoronado@gmail.com",
+        "amanda velazquez": "510661369",
+        "andrea caripa": "Samcaripa@gmail.com",
+        "andres romero": "388132688",
+        "andrew arroyo": "1192517116",
+        "angel valles": "1126104830",
+        "anniel quilimaco": "1238558288",
+        "antonio garmendia": "97920210",
+        "antony perez": "798920613",
+        "axel arroyo": "1219707900",
+        "barbara alvarez": "932323793",
+        "betzabeth perdomo": "881671107",
+        "carlos falcon": "leosanchezv3@gmail.com",
+        "carlos garcia": "carlos16402092@gmail.com",
+        "carlos landaeta": "468853517",
+        "cynthia camacho": "735077826",
+        "daniela lizcano": "1238553662",
+        "dennys anez": "436438973",
+        "edsy seijas": "780943065",
+        "eduardo petit": "1238372660",
+        "ehilyn": "",
+        "emily penzo": "1159705360",
+        "emily peraza": "1252116619",
+        "endirmay parra": "1234509553",
+        "erick briceno": "1206550410",
+        "eudomar osal": "517549774",
+        "fabiola sanchez": "leosanchezv3@gmail.com",
+        "frededik mendoza": "1139647058",
+        "greicimar colmenarez": "1259889722",
+        "isvette colmenarez": "Isvettecolmenarez6921@gmail.com",
+        "jaily unda": "1234508681",
+        "jean mendoza": "1234479555",
+        "jean perez": "178249926",
+        "jesus mendoza": "1187567714",
+        "jhon flores": "1236598075",
+        "jhonny morales": "892541213",
+        "jonathan betancourt": "1067359073",
+        "jose suarez": "897386587",
+        "julieska arevalo": "1118076127",
+        "juliet marin": "julietmarin414@gmail.com",
+        "julio mujica": "447733978",
+        "karen acacio": "victoriaangulo2003@gmail.com",
+        "katherine de vizcaya": "katherineh127@gmail.com",
+        "katiuska": "1140434425",
+        "kelvis acasio": "maria.saidr19@gmail.com",
+        "kelvys escobar": "1115290430",
+        "kevin pena": "306958783",
+        "laura mendez": "512999983",
+        "leonardo navarro": "283367519",
+        "luis m sanchez": "392025992",
+        "maria alexandra": "881671107",
+        "maria camacaro": "1219148323",
+        "maria galindez": "1234467926",
+        "maria mora": "1234465821",
+        "maria olivar": "mariaolivar228@gmail.com",
+        "maria romero": "1193121722",
+        "marianny rodriguez": "909232262",
+        "michael pereira": "791660759",
+        "miguel gonzalez": "Miguelcuentasimply@gmail.com",
+        "neilin godoy": "1124318967",
+        "omar torrez": "1205004612",
+        "osbelys suarez": "1234511636",
+        "osnel salcedo": "548033029",
+        "paola leon": "1238553662",
+        "paola valera": "1234517016",
+        "pedro barahona": "415687029",
+        "pilar mora": "1238558288",
+        "rhandol rivas": "937112848",
+        "richard rodriguez": "563806612",
+        "rosa torres": "415796396",
+        "rosimar rodriguez": "450057619",
+        "uziel pineda": "1180071535",
+        "victor chirinos": "800108696",
+        "wilfredo carrasco": "388132688",
+        "wilmer jimenez": "wuilmerjimenez16@gmail.com",
+        "wilserlys bracho": "808847679",
+        "wiluvi galue": "galurwiluvi@gmail.com",
+        "yennifer rosales": "195003915",
+        "yitsel ortiz": "Yitselvalentina10@gmail.com"
+    };
+
+    function normalizarTexto(str) {
+        if (!str) return "";
+        return str.toString().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+    }
+
+    function buscarCorreo(nombreVendedor) {
+        const norm = normalizarTexto(nombreVendedor);
+        if (!norm) return "";
+        if (baseDatosCorreos.hasOwnProperty(norm)) return baseDatosCorreos[norm];
+        
+        for (let name in baseDatosCorreos) {
+            if (norm.includes(name) || name.includes(norm)) return baseDatosCorreos[name];
+        }
+        return "";
+    }
+
+    // Función de extracción inteligente por límites
+    function extraerCampoPorLimites(textoBloque, regexCampo) {
+        // Define todas las posibles etiquetas que marcan el final de un valor
+        const Boundary = "(?:NOMBRE\\s+(?:DE\\s+LA\\s+)?TIENDA|N[UÚ]MERO\\s+LOCAL|NOMBRE\\s+Y\\s+APELLIDO|VENDEDOR|MODELO|IMEI|FECHA|REGISTRADO\\s+EN)";
+        
+        // Construye una expresión que captura todo DESDE la etiqueta buscada HASTA la siguiente etiqueta conocida (o el final)
+        const regexCompleta = new RegExp(regexCampo + "[\\s:\\*]*([\\s\\S]*?)(?=" + Boundary + "|$)", "i");
+        const match = textoBloque.match(regexCompleta);
+        
+        if (match && match[1]) {
+            // Limpia caracteres basura, unifica saltos de línea y retorna un texto limpio
+            return match[1].replace(/[\*`]/g, '').split('\n').map(s => s.trim()).filter(s => s.length > 0).join(' ');
+        }
+        return "";
+    }
+
+    function procesarTexto() {
+        try {
+            const textoRaw = document.getElementById('inputText').value;
+            if (!textoRaw.trim()) {
+                alert("Por favor, ingresa los datos de WhatsApp primero.");
+                return;
+            }
+
+            // 1. Limpieza de caracteres invisibles y estandarización de saltos de línea
+            let cleanText = textoRaw.replace(/[\u200B-\u200D\uFEFF\u200E\u200F]/g, '');
+            cleanText = cleanText.replace(/\r\n/g, '\n');
+
+            // 2. División universal por reportes
+            // Busca la palabra clave "NOMBRE DE LA TIENDA" y captura todo hasta que vuelva a aparecer
+            const reportRegex = /(?:\[[^\]]+\]\s*[^\n:]*:\s*)?\*?NOMBRE\s+(?:DE\s+LA\s+)?TIENDA[\s\S]*?(?=(?:\[[^\]]+\]\s*[^\n:]*:\s*)?\*?NOMBRE\s+(?:DE\s+LA\s+)?TIENDA|$)/gi;
+            
+            let bloquesRaw = cleanText.match(reportRegex);
+
+            // Si falla el regex global por un formato extremadamente raro, forzamos un bloque único
+            if (!bloquesRaw || bloquesRaw.length === 0) {
+                bloquesRaw = [cleanText];
+            }
+
+            const tbody = document.getElementById('tablaBody');
+            tbody.innerHTML = "";
+            let filasGeneradas = 0;
+
+            for (let i = 0; i < bloquesRaw.length; i++) {
+                let text = bloquesRaw[i].trim();
+                if (!text) continue;
+
+                // 3. Extracción robusta de campos
+                let tienda = extraerCampoPorLimites(text, "(?:NOMBRE\\s+(?:DE\\s+LA\\s+)?TIENDA)");
+                let local = extraerCampoPorLimites(text, "(?:N[UÚ]MERO\\s+LOCAL(?:\\s+TIENDA)?|LOCAL)");
+                let vendedor = extraerCampoPorLimites(text, "(?:NOMBRE\\s+Y\\s+APELLIDO(?:\\s+VENDEDOR)?|VENDEDOR)");
+                let modelo = extraerCampoPorLimites(text, "MODELO");
+                let imei = extraerCampoPorLimites(text, "IMEI");
+                let fecha = extraerCampoPorLimites(text, "FECHA");
+
+                // Descartar si el bloque está vacío de datos críticos
+                if (!imei && !tienda && !local && !vendedor && !modelo) continue;
+
+                // 4. Extracción de número de teléfono de la cabecera de WhatsApp (si existe)
+                let telefono = "";
+                const matchHeader = text.match(/\]\s*([^:\n]+):/);
+                if (matchHeader) {
+                    let cabecera = matchHeader[1].trim();
+                    let telDigits = cabecera.replace(/\D/g, '');
+                    if (telDigits.length >= 10) {
+                        if (telDigits.startsWith("58")) telDigits = telDigits.substring(2);
+                        telefono = telDigits;
+                    }
+                }
+
+                // 5. Asignación de Comisiones Fijas
+                let modeloNorm = normalizarTexto(modelo).toUpperCase();
+                let codigo = "DESC";
+                let comisionVal = 0;
+
+                if (modeloNorm.includes("SPARK 50")) {
+                    codigo = "KN8";
+                    comisionVal = 10;
+                } else if (modeloNorm.includes("CAMON 50 ULTRA")) {
+                    codigo = "CN7C";
+                    comisionVal = 15;
+                } else if (modeloNorm.includes("CAMON 50 PRO")) {
+                    codigo = "CN5C";
+                    comisionVal = 12;
+                } else if (modeloNorm.includes("CAMON 50")) {
+                    codigo = "CN7C";
+                    comisionVal = 12;
+                } else if (modeloNorm.includes("POVA 8") || modeloNorm.includes("POVA")) {
+                    codigo = "LK7";
+                    comisionVal = 15;
+                }
+
+                let modeloFinal = codigo !== "DESC" ? `${codigo} ${modelo}` : modelo;
+
+                // 6. Estandarización de Fechas (Convierte 09-09-26 o 17.09.2026 a 09/09/2026)
+                let fechaFinal = fecha;
+                if (fecha) {
+                    let fMatch = fecha.match(/(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{2,4})/);
+                    if (fMatch) {
+                        let dia = fMatch[1].padStart(2, '0');
+                        let mes = fMatch[2].padStart(2, '0');
+                        let anio = fMatch[3];
+                        if (anio.length === 2) anio = "20" + anio;
+                        fechaFinal = `${dia}/${mes}/${anio}`;
+                    }
+                }
+
+                let correoVal = buscarCorreo(vendedor);
+                let comisionStr = comisionVal > 0 ? `$${comisionVal.toFixed(2)}` : "$0.00";
+
+                // 7. Inserción de fila en la tabla
+                let fila = document.createElement("tr");
+                fila.innerHTML = `
+                    <td>${imei}</td>
+                    <td>${modeloFinal}</td>
+                    <td>${fechaFinal}</td>
+                    <td>${local}</td>
+                    <td>${tienda}</td>
+                    <td>Barquisimeto</td>
+                    <td>JOSE DÍAZ / GUILLERMO RODRIGUEZ</td>
+                    <td>${vendedor}</td>
+                    <td>${telefono}</td>
+                    <td>${correoVal}</td>
+                    <td>${comisionStr}</td>
+                `;
+                
+                tbody.appendChild(fila);
+                filasGeneradas++;
+            }
+
+            if (filasGeneradas === 0) {
+                alert("No se detectaron reportes válidos. Revisa que el texto tenga los campos como 'NOMBRE DE LA TIENDA' y 'IMEI'.");
+                return;
+            }
+
+            document.getElementById('tablaResultados').style.display = 'table';
+            document.getElementById('btnCopiar').style.display = 'inline-block';
+
+        } catch (error) {
+            alert("Ocurrió un error al procesar el texto. Error: " + error.message);
+            console.error(error);
+        }
+    }
+
+    function copiarExcel() {
+        const tabla = document.getElementById("tablaResultados");
+        let textoExcel = "";
+        
+        for (let i = 1; i < tabla.rows.length; i++) {
+            let fila = [];
+            for (let j = 0; j < tabla.rows[i].cells.length; j++) {
+                fila.push(tabla.rows[i].cells[j].innerText);
+            }
+            textoExcel += fila.join("\t") + "\n";
+        }
+        
+        navigator.clipboard.writeText(textoExcel).then(() => {
+            alert("¡Datos copiados perfectamente! \n\nPégalos en tu primera celda vacía de Excel.");
+        }).catch(err => {
+            alert("Error al copiar los datos: " + err);
+        });
+    }
+</script>
+
+</body>
+</html>
